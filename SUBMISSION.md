@@ -1,7 +1,7 @@
 # Submission note
 
-This ZIP contains a local Python 3.12 and FastAPI search service, synthetic catalog, locked environment, tests and reproducible experiments. The [README](README.md) has three startup commands. Model weights download separately. BM25 works without them after dependency installation.
+The [README](README.md) starts a local FastAPI service for Persian, English, mixed-script and common Finglish searches. The package includes a bilingual synthetic catalog, locked dependencies, tests, a two-page technical note and reproducible comparisons. Model weights download separately. BM25 remains available offline after dependency installation.
 
-I compared lexical, semantic and hybrid retrieval, then isolated the contribution of field ranking and trusted post links. The strongest reason to keep the links was a remembered demonstration that retrieved its product without matching the listing directly. The strongest caution was lower top-five recall than plain fusion. The [report](evaluation/REPORT.md) includes both results and failure examples.
+The [evaluation](evaluation/REPORT.md) compares lexical and semantic retrieval, rank and score fusion, direct field signals, post links and abstention. The largest unresolved gap is colloquial Finglish. The judgments are synthetic and share the catalog author.
 
-The scope ends at ranked discovery. It excludes a frontend, accounts, checkout, an autonomous agent, model training, hosted inference, live inventory sync and distributed deployment. The data and relevance judgments are synthetic. Real traffic and independent labels would be needed for a launch decision.
+The scope ends at ranked discovery. There is no frontend, authentication, deployment, checkout, autonomous agent, model training, hosted inference or live inventory pipeline.
