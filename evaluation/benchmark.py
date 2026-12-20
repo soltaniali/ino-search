@@ -21,6 +21,7 @@ from search.api import create_app
 from search.catalog import Catalog
 from search.config import MODEL
 from search.engine import Engine
+from search.model import WEIGHTS
 
 from .run import cases
 
@@ -71,7 +72,7 @@ def measure(mode, repeats):
         "rss_mib": round(rss, 2),
         "vector_bytes": engine.dense.matrix.nbytes if engine.dense else 0,
         "model_files_bytes": sum(
-            (MODEL / f).stat().st_size for f in ("model.onnx", "tokenizer.json")
+            (MODEL / f).stat().st_size for f in (WEIGHTS, "tokenizer.json")
         )
         if engine.dense
         else 0,

@@ -6,13 +6,12 @@ from pathlib import Path
 
 from .config import MODEL
 
-REVISION = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
-BASE = (
-    f"https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/resolve/{REVISION}"
-)
+REVISION = "e8f8c211226b894fcb81acc59f3b34ba3efd5f42"
+BASE = f"https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/resolve/{REVISION}"
+WEIGHTS = "model_quint8_avx2.onnx"
 FILES = {
-    "tokenizer.json": "be50c3628f2bf5bb5e3a7f17b1f74611b2561a3a27eeab05e5aa30f411572037",
-    "onnx/model.onnx": "6fd5d72fe4589f189f8ebc006442dbb529bb7ce38f8082112682524616046452",
+    "tokenizer.json": "2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8",
+    f"onnx/{WEIGHTS}": "98a01d88b7de996cdea58c32ca71208c09968d143798814b2ea09d3439dc334f",
 }
 
 
@@ -28,7 +27,7 @@ def ready(folder: Path) -> bool:
 
 
 def fetch() -> None:
-    MODEL.mkdir(exist_ok=True)
+    MODEL.mkdir(parents=True, exist_ok=True)
     for name, sha in FILES.items():
         dest = MODEL / Path(name).name
         if not valid(dest, sha):

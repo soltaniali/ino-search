@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .catalog import normalize
 from .config import K1, B
+from .model import WEIGHTS
 
 STOP = frozenset(
     [
@@ -80,12 +81,12 @@ class Dense:
         from tokenizers import Tokenizer
 
         self.tokenizer = Tokenizer.from_file(str(folder / "tokenizer.json"))
-        self.tokenizer.enable_truncation(max_length=256)
+        self.tokenizer.enable_truncation(max_length=128)
         self.tokenizer.no_padding()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
         self.session = ort.InferenceSession(
-            str(folder / "model.onnx"), options, providers=["CPUExecutionProvider"]
+            str(folder / WEIGHTS), options, providers=["CPUExecutionProvider"]
         )
         self.ids = list(texts)
         self.matrix = np.stack([self.encode(text) for text in texts.values()])

@@ -2,7 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-MODEL = ROOT / ".model"
+MODEL = ROOT / ".model" / "multilingual"
 
 # Conventional BM25 term saturation and length normalization.
 K1, B = 1.2, 0.75
