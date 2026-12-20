@@ -33,14 +33,18 @@ class Engine:
         self, catalog: Catalog, folder: Path = MODEL, *, lexical_only: bool = False
     ):
         self.catalog = catalog
-        texts = {
-            key: doc.text for key, doc in (catalog.products | catalog.posts).items()
+        records = catalog.products | catalog.posts
+        texts = {key: doc.text for key, doc in records.items()}
+        localized = {
+            key: doc.localized for key, doc in records.items() if doc.localized
         }
-        self.bm25 = BM25(texts)
+        self.bm25 = BM25(
+            {key: f"{text} {localized.get(key, '')}" for key, text in texts.items()}
+        )
         self.dense = None
         if not lexical_only:
             if model.ready(folder):
-                self.dense = Dense(texts, folder)
+                self.dense = Dense(texts, folder, localized)
             else:
                 log.warning(
                     "Missing or invalid MiniLM files. Serving lexical search only."

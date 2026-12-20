@@ -4,17 +4,27 @@ from dataclasses import dataclass
 from typing import Literal
 
 from . import config as cfg
-from .catalog import Catalog, Filters, Hit, Product, Request, normalize
-from .retrieval import tokens
+from .catalog import Catalog, Filters, Hit, Product, Request
+from .text import PERSIAN, category_key, normalize, rewrite, tokens
 
-Mode = Literal["lexical", "semantic", "fusion", "no_links", "hybrid"]
+Mode = Literal[
+    "lexical",
+    "semantic",
+    "rrf",
+    "fusion",
+    "links_only",
+    "no_links",
+    "ungated",
+    "strict",
+    "hybrid",
+]
 
 
 def matches(product: Product, filters: Filters) -> bool:
     return (
         (
             filters.category is None
-            or normalize(product.category or "") == normalize(filters.category)
+            or category_key(product.category or "") == category_key(filters.category)
         )
         and (
             filters.max_price is None
@@ -44,24 +54,65 @@ class Candidate:
     via: str | None = None
 
 
+def reciprocal_ranks(scores: dict[str, float]) -> dict[str, float]:
+    ordered = sorted(scores, key=lambda key: (-scores[key], key))
+    return {key: 1 / (cfg.RRF_K + position) for position, key in enumerate(ordered, 1)}
+
+
 def fuse(
-    lexical: dict[str, float], dense: dict[str, float], mode: Mode
+    lexical: dict[str, float],
+    dense: dict[str, float],
+    mode: Mode,
+    *,
+    catalog: Catalog | None = None,
+    query: str = "",
 ) -> dict[str, Candidate]:
-    semantic = {key: v for key, v in dense.items() if v >= cfg.COSINE_FLOOR}
-    if mode == "semantic":
-        return {key: Candidate(v, ["semantic"]) for key, v in semantic.items()}
     if mode == "lexical":
         return {key: Candidate(v, ["lexical"]) for key, v in lexical.items()}
+    nearest = sorted(dense, key=lambda key: (-dense[key], key))[: cfg.DENSE_DEPTH]
+    semantic = {key: dense[key] for key in nearest if dense[key] > 0}
+    if mode == "semantic":
+        return {key: Candidate(v, ["semantic"]) for key, v in semantic.items()}
+    # Decide whether to answer once. Do not zero weak cosine evidence on lexical hits.
+    weak = (
+        mode != "ungated"
+        and max(lexical.values(), default=0) < cfg.MIN_LEXICAL
+        and max(dense.values(), default=0) < cfg.MIN_COSINE
+    )
+    if weak:
+        if mode == "strict" or catalog is None:
+            return {}
+        # A long request can dilute BM25. Require two different word matches
+        # on the very same item that the encoder proposed.
+        terms = set(tokens(query))
+        shared = set()
+        for key in lexical.keys() & semantic.keys():
+            record = catalog.products.get(key) or catalog.posts[key]
+            if (
+                len(terms.intersection(tokens(record.text + " " + record.localized)))
+                >= 2
+            ):
+                shared.add(key)
+        lexical = {key: lexical[key] for key in shared}
+        semantic = {key: semantic[key] for key in shared}
+    if mode == "rrf":
+        lexical = reciprocal_ranks(lexical)
+        semantic = reciprocal_ranks(semantic)
+    else:
+        semantic.update({key: dense[key] for key in lexical if dense.get(key, 0) > 0})
     out = {}
     for key in lexical.keys() | semantic.keys():
-        signals = []
+        signals = ["partial_match"] if weak else []
         if key in lexical:
             signals.append("lexical")
         if key in semantic:
             signals.append("semantic")
-        score = cfg.LEXICAL_WEIGHT * lexical.get(key, 0) + (
-            1 - cfg.LEXICAL_WEIGHT
-        ) * semantic.get(key, 0)
+        if mode == "rrf":
+            score = lexical.get(key, 0) + semantic.get(key, 0)
+        else:
+            score = cfg.LEXICAL_WEIGHT * lexical.get(key, 0) + (
+                1 - cfg.LEXICAL_WEIGHT
+            ) * semantic.get(key, 0)
         out[key] = Candidate(score, signals)
     return out
 
@@ -69,6 +120,9 @@ def fuse(
 def boost_direct(catalog: Catalog, query: str, pool: dict[str, Candidate]) -> None:
     terms = tokens(query)
     content = bool(cfg.CONTENT_CUES.intersection(terms))
+    categories = {category_key(term) for term in terms}
+    if "backpack" in terms:
+        categories.add("bags")
     phrase = f" {' '.join(terms)} "
 
     def contains(value: str) -> bool:
@@ -77,22 +131,27 @@ def boost_direct(catalog: Catalog, query: str, pool: dict[str, Candidate]) -> No
 
     for key, candidate in pool.items():
         product = catalog.products.get(key)
+        lift = 0.0
         if product:
-            if contains(product.title):
-                candidate.score += cfg.TITLE_BONUS
+            if contains(product.title) or (
+                product.title_fa and contains(product.title_fa)
+            ):
+                lift += cfg.TITLE_BONUS
                 candidate.signals.append("title")
-            if product.category and contains(product.category):
-                candidate.score += cfg.FIELD_BONUS
+            if product.category and (
+                contains(product.category)
+                or category_key(product.category) in categories
+            ):
+                lift += cfg.FIELD_BONUS
                 candidate.signals.append("category")
             values = {tokens(v) for v in product.attributes.values() if contains(v)}
             if values:
-                candidate.score += cfg.FIELD_BONUS * min(
-                    len(values), cfg.MAX_ATTRIBUTE_MATCHES
-                )
+                lift += cfg.FIELD_BONUS * min(len(values), cfg.MAX_ATTRIBUTE_MATCHES)
                 candidate.signals.append("attribute")
-        if content == (product is None):
-            candidate.score += cfg.INTENT_BONUS
-            candidate.signals.append("content_intent" if content else "product_prior")
+        elif content:
+            lift = cfg.INTENT_BONUS
+            candidate.signals.append("content_intent")
+        candidate.score *= 1 + lift
 
 
 def propagate(
@@ -100,7 +159,11 @@ def propagate(
 ) -> None:
     # Never sum engagement or copies. Keep ambiguity even if filters hide some links.
     for post_id in sorted(catalog.posts):
-        if post_id not in pool or not links[post_id]:
+        if (
+            post_id not in pool
+            or not links[post_id]
+            or catalog.posts[post_id].negative_review
+        ):
             continue
         score = cfg.LINK_DISCOUNT * pool[post_id].score / len(catalog.links[post_id])
         for pid in links[post_id]:
@@ -128,12 +191,13 @@ def rank(
     lexical: dict[str, float],
     dense: dict[str, float],
 ) -> list[Hit]:
-    pool = fuse(lexical, dense, mode)
-    if mode in ("no_links", "hybrid"):
+    pool = fuse(lexical, dense, mode, catalog=catalog, query=request.query)
+    if mode in ("no_links", "ungated", "strict", "hybrid"):
         boost_direct(catalog, request.query, pool)
-    if mode == "hybrid":
+    if mode in ("links_only", "ungated", "strict", "hybrid"):
         propagate(catalog, links, pool)
 
+    persian = bool(PERSIAN.search(rewrite(request.query)))
     results = []
     products_seen = set()
     captions: list[set[str]] = []
@@ -149,7 +213,7 @@ def rank(
             hit = Hit(
                 id=key,
                 type="product",
-                title=p.title,
+                title=p.title_fa if persian and p.title_fa else p.title,
                 price=p.price,
                 available=p.available,
                 brand=p.brand,
@@ -177,7 +241,8 @@ def rank(
             hit = Hit(
                 id=key,
                 type="post",
-                title=post.caption,
+                title=post.caption_fa if persian and post.caption_fa else post.caption,
+                negative_review=post.negative_review,
                 score=item.score,
                 matched_signals=item.signals,
                 creator=post.creator or post.seller,

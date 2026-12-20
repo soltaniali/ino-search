@@ -1,51 +1,19 @@
 """Exact lexical and vector scans. No label or interaction data."""
 
 import math
-import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .catalog import normalize
 from .config import K1, B
 from .model import WEIGHTS
-
-STOP = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "are",
-        "as",
-        "at",
-        "by",
-        "for",
-        "from",
-        "i",
-        "in",
-        "is",
-        "it",
-        "my",
-        "of",
-        "on",
-        "or",
-        "s",
-        "that",
-        "the",
-        "this",
-        "to",
-        "with",
-    ]
-)
-
-
-def tokens(text: str) -> tuple[str, ...]:
-    return tuple(t for t in re.findall(r"[^\W_]+", normalize(text)) if t not in STOP)
+from .text import rewrite, tokens
 
 
 class BM25:
     def __init__(self, texts: dict[str, str]):
         docs = {key: Counter(tokens(text)) for key, text in texts.items()}
         n = len(docs)
+        self.unseen_idf = math.log1p((n + 0.5) / 0.5)
         mean_length = sum(c.total() for c in docs.values()) / n or 1
         df = Counter(term for c in docs.values() for term in c)
         self.idf = {
@@ -68,14 +36,14 @@ class BM25:
                 if key in eligible:
                     scores[key] += score
         # Theoretical per-query upper bound. Independent of eligibility and outliers.
-        bound = (K1 + 1) * sum(self.idf.get(t, 0) for t in terms)
+        bound = (K1 + 1) * sum(self.idf.get(t, self.unseen_idf) for t in terms)
         return {key: score / bound for key, score in scores.items()}
 
 
 class Dense:
     """MiniLM, CPU, one sequence per call to avoid batch padding."""
 
-    def __init__(self, texts: dict[str, str], folder: Path):
+    def __init__(self, texts: dict[str, str], folder: Path, localized: dict[str, str]):
         import numpy as np
         import onnxruntime as ort
         from tokenizers import Tokenizer
@@ -88,13 +56,15 @@ class Dense:
         self.session = ort.InferenceSession(
             str(folder / WEIGHTS), options, providers=["CPUExecutionProvider"]
         )
-        self.ids = list(texts)
-        self.matrix = np.stack([self.encode(text) for text in texts.values()])
+        # A translation is another view of the same item, never an extra vote.
+        views = [*texts.items(), *localized.items()]
+        self.ids = [key for key, _ in views]
+        self.matrix = np.stack([self.encode(text) for _, text in views])
 
     def encode(self, text: str):
         import numpy as np
 
-        enc = self.tokenizer.encode(text)
+        enc = self.tokenizer.encode(rewrite(text))
         inputs = {
             name: np.asarray([row], dtype=np.int64)
             for name, row in [
@@ -109,6 +79,8 @@ class Dense:
 
     def search(self, query: str, eligible: set[str]) -> dict[str, float]:
         scores = self.matrix @ self.encode(query)
-        return {
-            key: float(score) for key, score in zip(self.ids, scores) if key in eligible
-        }
+        best = {}
+        for key, score in zip(self.ids, scores):
+            if key in eligible:
+                best[key] = max(best.get(key, -1.0), float(score))
+        return best

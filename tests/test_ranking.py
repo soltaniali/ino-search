@@ -8,12 +8,53 @@ def test_fusion_preserves_scale_and_signal_provenance():
     pool = fuse(
         {"a": 0.8, "b": 0.2}, {"b": 0.6, "c": 0.9, "a": 0.1, "d": 0.05}, "fusion"
     )
-    assert set(pool) == {"a", "b", "c"}
-    assert pool["a"].score == pytest.approx(0.4)
-    assert pool["a"].signals == ["lexical"]
+    assert set(pool) == {"a", "b", "c", "d"}
+    assert pool["a"].score == pytest.approx(0.45)
+    assert pool["a"].signals == ["lexical", "semantic"]
     assert pool["b"].score == pytest.approx(0.4)
     assert pool["b"].signals == ["lexical", "semantic"]
     assert pool["c"].score == pytest.approx(0.45)
+
+
+def test_weak_evidence_can_abstain_and_rrf_rewards_agreement():
+    assert not fuse({"x": 0.04}, {"x": 0.3}, "hybrid")
+    assert fuse({"x": 0.04}, {"x": 0.3}, "ungated")
+    pool = fuse({"x": 0.6, "y": 0.4}, {"y": 0.7}, "rrf")
+    assert pool["y"].score == pytest.approx(1 / 62 + 1 / 61)
+    assert pool["y"].score > pool["x"].score
+
+
+def test_partial_results_require_distinct_terms_on_one_candidate():
+    catalog = Catalog.load()
+    scores = {"p01": 0.04, "p02": 0.05}
+    pool = fuse(scores, scores, "hybrid", catalog=catalog, query="Nike سفید")
+    assert list(pool) == ["p01"] and "partial_match" in pool["p01"].signals
+    assert not fuse(scores, scores, "hybrid", catalog=catalog, query="nike Nike")
+    assert not fuse(scores, scores, "strict", catalog=catalog, query="nike white")
+
+
+def test_black_alone_cannot_buy_a_fixed_score_increase():
+    catalog = Catalog.load()
+    _, links = eligible_items(catalog, Filters())
+    hits = rank(
+        catalog,
+        Request(query="black buds"),
+        "hybrid",
+        links,
+        {"p02": 0.10, "s15": 0.25},
+        {},
+    )
+    assert hits[0].id == "s15"
+    assert next(hit.score for hit in hits if hit.id == "p02") == pytest.approx(0.053)
+
+
+@pytest.mark.parametrize("post_id", ["s03", "s18"])
+def test_failure_demo_remains_visible_but_cannot_promote_product(post_id):
+    catalog = Catalog.load()
+    _, links = eligible_items(catalog, Filters())
+    hits = rank(catalog, Request(query="تست"), "hybrid", links, {post_id: 0.6}, {})
+    assert len(hits) == 1 and hits[0].negative_review and hits[0].product_ids
+    assert "content_intent" in hits[0].matched_signals
 
 
 def test_same_title_prefers_more_matched_attributes():
