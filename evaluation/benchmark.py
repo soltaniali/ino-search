@@ -8,6 +8,7 @@ import subprocess
 import sys
 import threading
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from math import ceil
 from pathlib import Path
@@ -64,7 +65,7 @@ def measure(mode, repeats):
             engine.search(req, mode)
             cpu_count += 1
     cpu_ms = 1000 * (process_time() - cpu) / cpu_count
-    http = http_samples(engine, mode, requests, repeats)
+    http, concurrent, qps = http_samples(engine, mode, requests, repeats)
     return {
         "read_validate_ms": round(1000 * (read - start), 3),
         "index_ms": round(1000 * (indexed - read), 3),
@@ -78,7 +79,15 @@ def measure(mode, repeats):
         else 0,
         "engine_cpu_ms_per_query": round(cpu_ms, 5),
         "cpu_sample_count": cpu_count,
-        "warm_ms": {k: describe(v) for k, v in {**samples, "http": http}.items()},
+        "warm_ms": {
+            k: describe(v)
+            for k, v in {
+                **samples,
+                "http": http,
+                "http_four_clients": concurrent,
+            }.items()
+        },
+        "four_client_http_qps": round(qps, 2),
         "serial_http_qps": round(1000 / mean(http), 2),
     }
 
@@ -95,35 +104,57 @@ def http_samples(engine, mode, requests, repeats):
             target=server.run, kwargs={"sockets": [sock]}, daemon=True
         )
         thread.start()
-        connection = HTTPConnection(*sock.getsockname(), timeout=10)
-        times = []
+        address = sock.getsockname()
+
+        def replay(batch):
+            connection = HTTPConnection(*address, timeout=10)
+            samples = []
+            try:
+                for body in batch:
+                    start = perf_counter()
+                    connection.request(
+                        "POST", "/search", body, {"Content-Type": "application/json"}
+                    )
+                    response = connection.getresponse()
+                    data = response.read()
+                    elapsed = 1000 * (perf_counter() - start)
+                    result = json.loads(data)
+                    if (
+                        response.status != 200
+                        or result["mode"] != mode
+                        or result["query"] != json.loads(body)["query"]
+                    ):
+                        raise RuntimeError(data)
+                    samples.append((elapsed, [hit["id"] for hit in result["results"]]))
+            finally:
+                connection.close()
+            return samples
+
         try:
             deadline = perf_counter() + 10
             while not server.started:
                 if not thread.is_alive() or perf_counter() > deadline:
                     raise RuntimeError("Local HTTP server failed to start")
                 sleep(0.01)
-            for body in payloads * (repeats + 1):
-                start = perf_counter()
-                connection.request(
-                    "POST", "/search", body, {"Content-Type": "application/json"}
-                )
-                response = connection.getresponse()
-                data = response.read()
-                times.append(1000 * (perf_counter() - start))
-                if response.status != 200 or json.loads(data)["mode"] != mode:
-                    raise RuntimeError(data)
+            serial = replay(payloads * (repeats + 1))[len(payloads) :]
+            batches = [(payloads * repeats)[i::4] for i in range(4)]
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                started = perf_counter()
+                runs = list(pool.map(replay, batches))
+                qps = len(serial) / (perf_counter() - started)
+            for i, run in enumerate(runs):
+                if [ids for _, ids in run] != [ids for _, ids in serial[i::4]]:
+                    raise RuntimeError("Concurrent ranking differs from serial ranking")
         finally:
-            connection.close()
             server.should_exit = True
             thread.join(10)
-    return times[len(payloads) :]
+    return [ms for ms, _ in serial], [ms for run in runs for ms, _ in run], qps
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=MODES)
-    parser.add_argument("--repeats", type=int, default=10)
+    parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.repeats < 1:
@@ -156,7 +187,7 @@ def main():
     output = json.dumps(report, indent=2)
     print(output)
     if args.output:
-        args.output.write_text(output + "\n", encoding="utf-8")
+        args.output.write_text(output + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

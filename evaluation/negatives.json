@@ -1,0 +1,18 @@
+[
+  {"query":"جاروبرقی رباتیک برای موی گربه"},
+  {"query":"کیک تولد شکلاتی"},
+  {"query":"ماشین لباسشویی سفید"},
+  {"query":"بلیط قطار برای شیراز"},
+  {"query":"دوربین عکاسی ضد آب"},
+  {"query":"phone with an OLED screen"},
+  {"query":"ceramic dinner plates"},
+  {"query":"electric guitar strings"},
+  {"query":"sandali edari charkhdar"},
+  {"query":"ghahve saz espreso"},
+  {"query":"شارژر سریع iPhone"},
+  {"query":"کنسول بازی Xbox"},
+  {"query":"کفش سفید","filters":{"category":"کفش","available":true,"max_price":100000}},
+  {"query":"rain boots","filters":{"category":"boots"}},
+  {"query":"چراغ مطالعه","filters":{"category":"روشنایی","available":false}},
+  {"query":"kif laptop","filters":{"category":"kif","max_price":10000}}
+]

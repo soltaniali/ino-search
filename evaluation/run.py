@@ -23,6 +23,7 @@ class Case(Request):
     style: Literal["exact", "attribute", "need", "content"]
     grades: dict[str, Literal[1, 2]]
     why: str = ""
+    language: str | None = None
 
     def request(self) -> Request:
         return Request(query=self.query, filters=self.filters, limit=10)
@@ -37,7 +38,28 @@ def cases(catalog: Catalog, split: str = "queries") -> list[Case]:
         eligible, _ = eligible_items(catalog, row.filters)
         if not row.grades or not row.grades.keys() <= eligible:
             raise ValueError(f"{row.id} has missing, unknown or filtered labels")
-    return rows
+    if split != "queries":
+        return rows
+    variants = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))
+    if set(variants) != {row.id for row in rows}:
+        raise ValueError("Check parallel query IDs")
+    expanded = []
+    for row in rows:
+        for language, query in zip(
+            ("fa", "finglish", "mixed"), variants[row.id], strict=True
+        ):
+            expanded.append(
+                Case(
+                    **{
+                        **row.model_dump(),
+                        "id": f"{language}-{row.id}",
+                        "query": query,
+                        "language": language,
+                    }
+                )
+            )
+        expanded.append(row.model_copy(update={"language": "en"}))
+    return expanded
 
 
 def evaluate(engine: Engine, rows: list[Case]) -> dict:
@@ -57,9 +79,15 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
                 "top10": ids,
             }
         summary = {}
-        for style in ["all", *sorted({c.style for c in rows})]:
-            group = [results[c.id] for c in rows if style == "all" or c.style == style]
+        groups = ["all", *sorted({c.style for c in rows})]
+        if any(c.language for c in rows):
+            groups.extend(["fa", "finglish", "mixed", "en"])
+        for style in groups:
+            group = [
+                results[c.id] for c in rows if style in ("all", c.style, c.language)
+            ]
             summary[style] = {m: mean(r[m] for r in group) for m in METRICS}
+            summary[style]["answered"] = sum(bool(r["top10"]) for r in group)
         report[mode] = {"summary": summary, "queries": results}
     return report
 
@@ -67,20 +95,22 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--split", choices=["queries", "dev", "check"], default="queries"
+        "--split", choices=["queries", "dev", "check", "filtered"], default="queries"
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     catalog = Catalog.load()
     report = evaluate(Engine(catalog), cases(catalog, args.split))
-    print("mode         group       Recall@5  nDCG@10")
+    print("mode         group       Recall@5  nDCG@10   answered")
     for mode, res in report.items():
         for label, scores in res["summary"].items():
             print(
-                f"{mode:12} {label:10}  {scores['recall@5']:.4f}    {scores['ndcg@10']:.4f}"
+                f"{mode:12} {label:10}  {scores['recall@5']:.4f}    {scores['ndcg@10']:.4f}    {scores['answered']}"
             )
     if args.output:
-        args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+        # Wrap between records to keep arrays of ranked IDs together.
+        output = json.dumps(report, ensure_ascii=False).replace('}, "', '},\n"')
+        args.output.write_text(output + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

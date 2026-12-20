@@ -1,0 +1,14 @@
+[
+  {"id":"F1","style":"attribute","query":"کفش مشکی پنجه پهن","filters":{"category":"کفش","available":true,"max_price":"۱٬۰۰۰٬۰۰۰"},"grades":{"p09":2,"s04":1}},
+  {"id":"F2","style":"exact","query":"سایز ۴۱ نایک ایر فورس سفید","filters":{"available":false,"category":"کفش"},"grades":{"p03":2}},
+  {"id":"F3","style":"content","query":"لباس اداری با شلوار بژ","filters":{"category":"شلوار","max_price":690000},"grades":{"s11":2,"p22":2}},
+  {"id":"F4","style":"need","query":"برای مطالعه شب نور ملایم می‌خوام","filters":{"category":"روشنایی","available":true},"grades":{"p35":2,"s25":1}},
+  {"id":"F5","style":"attribute","query":"black waterproof laptop bag","filters":{"category":"bags","available":true,"max_price":1300000},"grades":{"p41":2}},
+  {"id":"F6","style":"exact","query":"silver Hush 4 case","filters":{"category":"accessories","max_price":250000},"grades":{"p24":2}},
+  {"id":"F7","style":"content","query":"airport outfit with a trench coat","filters":{"category":"jackets","available":true},"grades":{"s13":2,"p21":2}},
+  {"id":"F8","style":"need","query":"something for video calls in a dark room","filters":{"category":"lighting","max_price":400000},"grades":{"p34":2,"s21":1}},
+  {"id":"F9","style":"attribute","query":"zede aftab mat","filters":{"category":"مراقبت از پوست","max_price":350000},"grades":{"p30":2,"s19":1}},
+  {"id":"F10","style":"exact","query":"ماگ Ember 350 قرمز","filters":{"max_price":320000,"category":"drinkware"},"grades":{"p28":2,"s18":1}},
+  {"id":"F11","style":"need","query":"kif laptop baraye docharkhe","filters":{"category":"kif","max_price":"۱۴۵۰۰۰۰"},"grades":{"p14":2,"p41":2,"s09":2}},
+  {"id":"F12","style":"content","query":"کلیپ دوربین و ring light روی میز","filters":{"category":"lighting","max_price":390000},"grades":{"s21":2,"p34":2}}
+]

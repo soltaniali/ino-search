@@ -6,104 +6,119 @@
   "python": "3.12.14",
   "products": 43,
   "posts": 26,
-  "warm_samples_per_mode_per_path": 200,
+  "warm_samples_per_mode_per_path": 240,
   "lexical": {
-    "read_validate_ms": 0.87,
-    "index_ms": 1.172,
-    "first_engine_ms": 0.1385,
-    "rss_mib": 47.29,
+    "read_validate_ms": 0.781,
+    "index_ms": 5.384,
+    "first_engine_ms": 0.2791,
+    "rss_mib": 48.18,
     "vector_bytes": 0,
     "model_files_bytes": 0,
-    "engine_cpu_ms_per_query": 0.08019,
-    "cpu_sample_count": 12080,
+    "engine_cpu_ms_per_query": 0.23663,
+    "cpu_sample_count": 4160,
     "warm_ms": {
       "engine": {
-        "p50": 0.077,
-        "p95": 0.1243
+        "p50": 0.2177,
+        "p95": 0.4459
       },
       "filter_ms": {
-        "p50": 0.0134,
-        "p95": 0.0291
+        "p50": 0.0142,
+        "p95": 0.2562
       },
       "retrieval_ms": {
-        "p50": 0.0095,
-        "p95": 0.0137
+        "p50": 0.0395,
+        "p95": 0.055
       },
       "ranking_ms": {
-        "p50": 0.0517,
-        "p95": 0.091
+        "p50": 0.1544,
+        "p95": 0.2473
       },
       "http": {
-        "p50": 1.1545,
-        "p95": 1.6086
+        "p50": 0.9333,
+        "p95": 1.2524
+      },
+      "http_four_clients": {
+        "p50": 3.6188,
+        "p95": 4.7887
       }
     },
-    "serial_http_qps": 855.95
+    "four_client_http_qps": 1078.63,
+    "serial_http_qps": 1049.42
   },
   "semantic": {
-    "read_validate_ms": 0.84,
-    "index_ms": 732.416,
-    "first_engine_ms": 3.6995,
-    "rss_mib": 183.95,
-    "vector_bytes": 105984,
-    "model_files_bytes": 90871461,
-    "engine_cpu_ms_per_query": 3.33333,
-    "cpu_sample_count": 300,
+    "read_validate_ms": 0.759,
+    "index_ms": 1875.471,
+    "first_engine_ms": 4.9515,
+    "rss_mib": 465.23,
+    "vector_bytes": 211968,
+    "model_files_bytes": 127535388,
+    "engine_cpu_ms_per_query": 5.72917,
+    "cpu_sample_count": 240,
     "warm_ms": {
       "engine": {
-        "p50": 3.2566,
-        "p95": 3.8713
+        "p50": 5.4469,
+        "p95": 9.5566
       },
       "filter_ms": {
-        "p50": 0.0211,
-        "p95": 0.0392
+        "p50": 0.0222,
+        "p95": 0.2794
       },
       "retrieval_ms": {
-        "p50": 3.1418,
-        "p95": 3.7682
+        "p50": 5.1033,
+        "p95": 9.2019
       },
       "ranking_ms": {
-        "p50": 0.0733,
-        "p95": 0.1465
+        "p50": 0.3038,
+        "p95": 0.5122
       },
       "http": {
-        "p50": 4.5225,
-        "p95": 5.8736
+        "p50": 6.0321,
+        "p95": 8.0368
+      },
+      "http_four_clients": {
+        "p50": 8.3331,
+        "p95": 12.6622
       }
     },
-    "serial_http_qps": 216.97
+    "four_client_http_qps": 447.55,
+    "serial_http_qps": 160.81
   },
   "hybrid": {
-    "read_validate_ms": 0.738,
-    "index_ms": 663.904,
-    "first_engine_ms": 3.8547,
-    "rss_mib": 183.8,
-    "vector_bytes": 105984,
-    "model_files_bytes": 90871461,
-    "engine_cpu_ms_per_query": 3.33333,
-    "cpu_sample_count": 300,
+    "read_validate_ms": 0.77,
+    "index_ms": 1891.33,
+    "first_engine_ms": 7.3679,
+    "rss_mib": 464.91,
+    "vector_bytes": 211968,
+    "model_files_bytes": 127535388,
+    "engine_cpu_ms_per_query": 5.92448,
+    "cpu_sample_count": 240,
     "warm_ms": {
       "engine": {
-        "p50": 3.435,
-        "p95": 4.1144
+        "p50": 5.769,
+        "p95": 9.3071
       },
       "filter_ms": {
-        "p50": 0.0203,
-        "p95": 0.0359
+        "p50": 0.0213,
+        "p95": 0.268
       },
       "retrieval_ms": {
-        "p50": 3.2535,
-        "p95": 3.9256
+        "p50": 4.9981,
+        "p95": 8.5296
       },
       "ranking_ms": {
-        "p50": 0.1584,
-        "p95": 0.2514
+        "p50": 0.703,
+        "p95": 1.143
       },
       "http": {
-        "p50": 4.5325,
-        "p95": 6.0357
+        "p50": 6.8706,
+        "p95": 11.4047
+      },
+      "http_four_clients": {
+        "p50": 10.3212,
+        "p95": 13.3392
       }
     },
-    "serial_http_qps": 217.27
+    "four_client_http_qps": 381.32,
+    "serial_http_qps": 134.88
   }
 }
