@@ -1,0 +1,8 @@
+.venv/
+.model/
+__pycache__/
+.pytest_cache/
+.pytest-ino-tmp/
+.ruff_cache/
+*.pyc
+.env

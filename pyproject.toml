@@ -1,0 +1,20 @@
+[project]
+name = "ino-search"
+version = "0.1.0"
+description = "Mixed product and post retrieval on a small English catalog"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.119,<1",
+  "pydantic>=2.11,<3",
+  "uvicorn>=0.36,<1",
+  "numpy>=2.2,<3",
+  "onnxruntime>=1.22,<2",
+  "tokenizers>=0.21,<0.24",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28,<1", "pytest>=8.4,<10", "psutil>=7,<8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --basetemp=.pytest-ino-tmp"

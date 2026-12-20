@@ -1,0 +1,10 @@
+[
+  {"id":"X1","style":"exact","query":"Rill Storm Pace Air teal","grades":{"p05":2,"s03":1},"why":"Mesh model and post about the same shoes. GTX differs."},
+  {"id":"X2","style":"exact","query":"black Nike Air Force 1 size 42","grades":{"p02":2},"why":"Black rather than the white pair."},
+  {"id":"X3","style":"attribute","query":"USB black reading light","grades":{"p35":2,"s25":1},"why":"Desk lamp and night use. The clip light is white."},
+  {"id":"X4","style":"attribute","query":"beige cotton jackets","grades":{"p17":2,"s10":1},"why":"Cotton outerwear and try-on, not down and not the navy jacket."},
+  {"id":"X5","style":"need","query":"I want to take lunch on a short hike","grades":{"p12":2,"s26":2},"why":"Day pack and picnic use. Oversized trekking gear is a poor fit."},
+  {"id":"X6","style":"need","query":"see my face better in online meetings","grades":{"p34":2,"s21":1},"why":"Video light and example setup."},
+  {"id":"X7","style":"content","query":"Sam's snow styling post","grades":{"s12":2,"p19":2},"why":"Sole matching creator post and featured jacket."},
+  {"id":"X8","style":"content","query":"that orange luggage in the packing video","grades":{"s23":2},"why":"Retired listing. Only the original post remains."}
+]

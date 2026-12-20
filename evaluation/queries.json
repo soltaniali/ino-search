@@ -1,0 +1,25 @@
+[
+  {"id":"E1","style":"exact","query":"Nike Air Force 1 white, size 42","grades":{"p01":2,"s01":1},"why":"Correct variant and on-foot review. Exclude laces and other sizes."},
+  {"id":"E2","style":"exact","query":"silver Aural Hush 4 headphones","grades":{"p23":2,"s14":1},"why":"Headset and flight demo, not its case."},
+  {"id":"E3","style":"exact","query":"Peak Ember 500 red","grades":{"p27":2,"s17":1},"why":"Large mug and leak test, not the smaller cup."},
+  {"id":"E4","style":"exact","query":"Oslo Frame Chore Jacket navy","grades":{"p18":2,"s11":1},"why":"Navy variant and outfit that actually includes it."},
+  {"id":"E5","style":"exact","query":"Mori Halo Mini","grades":{"p34":2,"s21":1},"why":"Small light and setup that features it. Desk lamp is a different model."},
+
+  {"id":"A1","style":"attribute","query":"waterproof running shoes for rainy weather","grades":{"p04":2,"p08":2,"s02":1},"why":"Two sealed running models and wet run demo. No stock filter. Exclude a jacket and mesh footwear."},
+  {"id":"A2","style":"attribute","query":"wide waterproof walking shoes","filters":{"category":"shoes","max_price":2500000,"available":true},"grades":{"p06":2,"s05":1},"why":"Walking shoe and supporting tour. Mesh pair lacks waterproofing."},
+  {"id":"A3","style":"attribute","query":"black noise cancelling earbuds","grades":{"p25":2,"s15":1},"why":"In-ear model and fit demo. Over-ear and open designs are wrong."},
+  {"id":"A4","style":"attribute","query":"leakproof 500ml water bottle","filters":{"max_price":350000},"grades":{"p29":2},"why":"Only the cold flask satisfies the cap, volume and seal."},
+  {"id":"A5","style":"attribute","query":"fragrance free matte sunscreen for sensitive skin","grades":{"p30":2,"s19":1},"why":"Unscented SPF and its finish test. Moisturizer alone has no SPF."},
+
+  {"id":"N1","style":"need","query":"a lightweight backpack for a 3-day trip","grades":{"p11":2,"p15":2,"p38":1,"s06":2,"s08":1},"why":"Roughly 30–35 L and under 1 kg for a weekend. Less detail on Breeze. Include packing demos, not a styling clip."},
+  {"id":"N2","style":"need","query":"something to drown out conversations on the subway","grades":{"p23":2,"p25":2,"s15":2,"s14":1,"p42":1},"why":"Active noise control or a demonstrated train use. Flight demo and passive isolation offer partial help."},
+  {"id":"N3","style":"need","query":"my feet hurt after long shifts on the ward","grades":{"p09":2,"s04":2,"p06":1,"s05":1},"why":"Standing support and hospital example first. Long walking support is an alternative, not a medical claim."},
+  {"id":"N4","style":"need","query":"keep my computer dry cycling to the office","grades":{"p14":2,"p41":2,"s09":2},"why":"Two waterproof laptop carriers and the commute test. No laptop size specified."},
+  {"id":"N5","style":"need","query":"tea still warm at lunchtime without soaking my purse","grades":{"p27":2,"s17":2},"why":"Needs heat retention and a seal. Exclude the open cup and cold flask."},
+
+  {"id":"C1","style":"content","query":"the beige jacket from that minimalist outfit video","grades":{"s10":2,"p17":2,"s12":1,"p19":1},"why":"Specific clip and featured item. A second beige jacket styling clip and its item are weaker alternatives. Navy jacket with beige pants is a trap."},
+  {"id":"C2","style":"content","query":"Bao's upside down laptop spill test","grades":{"s17":2,"p27":2},"why":"Remembered demonstration and the tested mug."},
+  {"id":"C3","style":"content","query":"that clip where you can hear traffic coming up behind you","grades":{"s16":2,"p26":2},"why":"Open listening demo and its clips. Noise cancelling is the opposite."},
+  {"id":"C4","style":"content","query":"striped scarf by the coffee shop window","grades":{"s22":2},"why":"Only an unlinked thrift post is known. Do not invent a scarf listing."},
+  {"id":"C5","style":"content","query":"warm glow in Lee's late night study tour","filters":{"category":"lighting"},"grades":{"s25":2,"p35":2},"why":"Specific desk tour and lamp, not a call light."}
+]

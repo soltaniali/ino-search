@@ -1,0 +1,6 @@
+[
+  {"id":"D1","style":"exact","query":"Kite Fleet Rain 2","grades":{"p08":2}},
+  {"id":"D2","style":"attribute","query":"yellow waterproof jacket","grades":{"p20":2}},
+  {"id":"D3","style":"need","query":"record myself without holding the phone","grades":{"p33":2,"s21":1}},
+  {"id":"D4","style":"content","query":"Mai's tropical makeup tutorial","grades":{"s20":2,"p31":2}}
+]
