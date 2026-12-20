@@ -69,6 +69,35 @@ def test_empty_results_without_relaxation(client):
 
 def test_no_download_required_for_offline_api(tmp_path):
     with TestClient(create_app(Engine(Catalog.load(), tmp_path))) as offline:
+        assert offline.get("/health").json()["mode"] == "lexical"
+        assert offline.get("/ready").status_code == 503
         data = offline.post("/search", json={"query": "Ember", "limit": 1}).json()
         assert data["mode"] == "lexical" and len(data["results"]) == 1
         assert data["results"][0]["matched_signals"] == ["lexical"]
+
+
+def test_persian_contract_and_readiness(client):
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert client.get("/ready").status_code == (
+        200 if health.json()["model_loaded"] else 503
+    )
+    query = "كفش Nike Air Force ۱ سفيد سایز ٤٢"
+    result = client.post(
+        "/search",
+        json={
+            "query": query,
+            "filters": {"category": "كفش", "max_price": "۲٬۹۰۰٬۰۰۰", "available": True},
+        },
+    )
+    assert result.status_code == 200
+    assert result.json()["query"] == query
+    assert result.json()["results"][0]["id"] == "p01"
+    assert "نایکی" in result.json()["results"][0]["title"]
+    for bad in ["۲۳٬۴۵", "-۱", "۲ میلیون", "۱.۵"]:
+        assert (
+            client.post(
+                "/search", json={"query": "کفش", "filters": {"max_price": bad}}
+            ).status_code
+            == 422
+        )
