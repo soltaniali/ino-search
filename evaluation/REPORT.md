@@ -1,6 +1,6 @@
 # Which ranker to use
 
-I would pilot the hybrid for Persian-first discovery. It put useful products and posts earlier than BM25 overall and rejected most unrelated searches. I would keep BM25 as the fallback and test a lexical-first policy for Finglish on new traffic. The current alias list works better on short product phrases than full conversations.
+I would pilot lexical-first ranking for confident Finglish requests and keep the multilingual hybrid for everything else. On the original 20 Finglish queries, Recall@5 rose from .7283 to .8533. The other 60 requests kept the same ordered IDs. The main risk is losing semantic evidence that distinguishes products from accessories.
 
 ## Protocol
 
@@ -11,6 +11,24 @@ Grade 2 means a direct answer, including a remembered demonstration or its produ
 [Recall@5](metrics.py) counts distinct positive IDs in the first five divided by all positives. nDCG@10 divides the sum of `(2^grade − 1) / log2(rank + 1)` at ranks 1–10 by the ideal sum. Duplicates earn no additional gain. Average per request, including zeros for abstentions on answerable inputs. Neither metric penalizes unrelated results after all positives. No-answer tests are separate.
 
 The catalog, aliases and judgments were authored together. I inspected primary failures before revising the original field rules and added the partial-match path after observing multilingual misses. This makes the numbers diagnostic. The checks are also synthetic and no longer blind. Independent Persian-speaking assessors and a new query sample would be needed for launch.
+
+## Finglish comparison
+
+The [alternate spellings](spellings.json) were written before implementing the phonetic index. They reuse all 20 intents, labels and filters. Some terms still match existing aliases. These are spelling stress tests on known intents, with manual inspection during development. They do not measure performance on new users.
+
+| Policy | Original Recall@5 | Original nDCG@10 | Alternate Recall@5 | Alternate nDCG@10 |
+|---|---:|---:|---:|---:|
+| Plain BM25 | .8217 | .8068 | .6592 | .7081 |
+| Previous hybrid | .7283 | .7607 | .5883 | .6569 |
+| Lexical first with existing aliases | .7783 | .7890 | .6633 | .6987 |
+| **Lexical first with phonetic matching** | **.8533** | **.8617** | **.8133** | **.8221** |
+
+Run `python -m evaluation.run` and repeat with `--split spellings` in the locked environment. The [primary](results.json) and [alternate](spelling-results.json) files include ordered IDs, grades-based metrics and a per-request `lexical_first` flag for the two routing policies.
+
+- `previous` reproduces the pre-routing hybrid. Its results match the saved baseline on the main, check and filtered sets. `aliases_first` uses existing content aliases to identify Finglish and keeps field boosts and link transfer. `hybrid` adds [catalog-derived phonetic matching](../search/finglish.py). No entries were added to the alias table.
+- The new path skipped the encoder on 18 original and 17 alternate queries. One early version accepted two weak matches on different items. That let subway bags and audio gear jointly qualify a vague noise request. The final rule requires one eligible record to match both terms when the best BM25 score is below .20.
+- Of the 20 original Finglish requests, eight improved in nDCG, eight tied and four declined. The declines were E2, E3, A1 and N1. For E2, the headphone case `p24` displaced the headphones `p23`. On the alternate set ten improved, seven tied and three declined. The separate filtered F9 sunscreen request also lost .1082 nDCG when a post displaced the matte product.
+- The 60 other primary requests, eight English checks and ten non-Finglish filtered requests kept identical top-ten lists, including empty responses. Tests compare complete hits against `previous`. English and Finglish share an alphabet, so this check cannot rule out false routing of unfamiliar names.
 
 ## Ranking results
 
@@ -26,14 +44,16 @@ Each pair is Recall@5 / nDCG@10. The JSON files contain every ranked ID list.
 | Fusion + direct rules | .7775 / .8294 | .7500 / .8497 | .9583 / .9289 |
 | Full hybrid without abstention | .8365 / .8911 | .8125 / .8841 | 1.000 / .9434 |
 | Hybrid with strict abstention | .7865 / .8161 | .7500 / .8497 | .8333 / .7936 |
-| **Default hybrid** | **.8165 / .8581** | **.7500 / .8497** | **.9583 / .9289** |
+| Previous hybrid | .8165 / .8581 | .7500 / .8497 | .9583 / .9289 |
+| Lexical first with existing aliases | .8290 / .8652 | .7500 / .8497 | .9583 / .9199 |
+| **Default hybrid** | **.8477 / .8834** | **.7500 / .8497** | **.9583 / .9199** |
 
-The default gained .0110 recall and .0462 nDCG over BM25. RRF beat plain score fusion by .0056 nDCG, but plain score fusion did better on Persian (.8675 versus .8295). I kept score fusion to preserve match margins. With the same gate, transfer added .0287 nDCG over direct rules alone. Direct rules added .0142 over transfer alone, but reduced recall by .0625 on the eight checks. The experiment does not compare a reranked RRF variant.
+The default gained .0423 recall and .0715 nDCG over BM25. The first eight comparisons keep routing off. RRF beat plain score fusion by .0056 nDCG, but plain score fusion did better on Persian (.8675 versus .8295). I kept score fusion to preserve match margins. With the same gate, transfer added .0287 nDCG over direct rules alone. Direct rules added .0142 over transfer alone, but reduced recall by .0625 on the eight checks. The experiment does not compare a reranked RRF variant.
 
 | 20 requests each | BM25 nDCG | Semantic nDCG | Hybrid nDCG | Hybrid Recall@5 | Answered |
 |---|---:|---:|---:|---:|---:|
 | Persian | .8181 | .7777 | .8968 | .8258 | 19 |
-| Finglish | .8068 | .6679 | .7607 | .7283 | 18 |
+| Finglish | .8068 | .6679 | .8617 | .8533 | 19 |
 | Mixed | .8330 | .7777 | .8918 | .8358 | 20 |
 | English | .7897 | .7948 | .8833 | .8758 | 19 |
 
@@ -41,10 +61,10 @@ On the same English intents the initial English-only version scored .9153 nDCG a
 
 | Query style | BM25 nDCG | Semantic nDCG | Hybrid nDCG | Hybrid Recall@5 |
 |---|---:|---:|---:|---:|
-| Exact | .8461 | .6508 | .9152 | .8750 |
-| Attribute-led | .9394 | .8877 | .9369 | .9333 |
-| Need-based | .5849 | .6870 | .6281 | .5450 |
-| Content-inspired | .8772 | .7926 | .9522 | .9125 |
+| Exact | .8461 | .6508 | .9095 | .8750 |
+| Attribute-led | .9394 | .8877 | .9328 | .9333 |
+| Need-based | .5849 | .6870 | .7110 | .6200 |
+| Content-inspired | .8772 | .7926 | .9802 | .9625 |
 
 ## When to return nothing
 
@@ -57,7 +77,8 @@ Run `python -m evaluation.abstention` on [separate negatives](negatives.json). A
 | BM25 | 79 | 4 | 0 |
 | MiniLM or ungated hybrid | 80 | 12 | 0 |
 | Strict | 72 | 1 | 0 |
-| Hybrid with partial matches | 76 | 1 | 0 |
+| Previous hybrid with partial matches | 76 | 1 | 0 |
+| Default hybrid | 77 | 1 | 0 |
 
 The partial rule rescued four requests including the Persian hospital shift and the Finglish spill test. An office chair query in Finglish still returned a loafer. The ungated variant scores higher on answerable queries but responds to every unrelated one. A larger negative set should include unsupported models sharing a known brand or color.
 
@@ -68,7 +89,8 @@ The partial rule rescued four requests including the Persian hospital shift and 
 - **A3** now ranks the black earbuds first and their demo fifth. The old fixed product and color bonuses pushed that demo out of the top ten. The revised percentage lift cannot give a weak match a large absolute score.
 - **fa-A3** still puts black sneakers second, above the useful demo. Color overlap and multilingual similarity can overwhelm the product noun. Test category-aware reranking on new color-heavy queries.
 - **N2** returns nothing in Persian, English and Finglish for reducing subway chatter. The gate rejects weak scores. Compare query-level uncertainty on a larger sample of paraphrases.
-- **finglish-N3** leads with studio headphones while the Persian version finds the hospital shift. Partial transliteration leaves too much Latin context. Collect natural spelling variants and compare transliteration to BM25 before routing traffic.
+- **finglish-N3** now leads with the hospital shift post and its linked work shoe. The phonetic match for `toolani` adds طولانی to the lexical evidence. The previous hybrid led with studio headphones.
+- **finglish-N5** now retrieves the tea spill demonstration and mug. Its alternate spelling still returns nothing. This index needs a recognizable form of a word in the catalog and cannot translate arbitrary paraphrases.
 
 ## Performance
 
@@ -76,10 +98,11 @@ The partial rule rescued four requests including the Persian hospital shift and 
 
 | Mode | Build ms | First query ms | RSS MiB | Serial HTTP p50 / p95 ms | Four clients p50 / p95 ms | Four-client req/s |
 |---|---:|---:|---:|---:|---:|---:|
-| BM25 | 5 | .28 | 48 | .93 / 1.25 | 3.62 / 4.79 | 1,079 |
-| MiniLM | 1,875 | 4.95 | 465 | 6.03 / 8.04 | 8.33 / 12.66 | 448 |
-| Hybrid | 1,891 | 7.37 | 465 | 6.87 / 11.40 | 10.32 / 13.34 | 381 |
+| BM25 | 8 | .31 | 49 | .97 / 1.25 | 3.75 / 5.04 | 1,027 |
+| MiniLM | 2,062 | 5.59 | 467 | 5.77 / 7.12 | 7.60 / 9.64 | 507 |
+| Previous hybrid | 1,915 | 6.39 | 465 | 5.85 / 7.18 | 9.71 / 11.06 | 408 |
+| Default hybrid | 1,913 | 5.98 | 467 | 5.68 / 7.19 | 8.78 / 10.70 | 434 |
 
 The [benchmark](benchmark.py) warms up once, then replays 80 requests three times per path. Loopback HTTP timing covers sending prepared JSON through reading the complete response. Four persistent clients share one engine. The run fails if ranked IDs diverge from serial results. No mismatches occurred. Percentiles use nearest rank. Startup includes lazy imports, checksums and indexing, excluding model download and interpreter launch. RSS is a snapshot after the first engine query. Each startup was sampled once.
 
-Hybrid warm engine p50 was 5.77 ms, including 5.00 ms retrieval and .70 ms ranking medians from separate samples. A separate CPU loop implies about 5.92 CPU-seconds per thousand hybrid queries, versus .24 for BM25. At R per CPU-hour, engine compute alone is roughly `5.92 × R / 3600` per thousand, one thousandth of that per query. No hosted inference charge. This small, local run excludes hosting, idle capacity and production traffic.
+Default hybrid warm engine p50 was 4.87 ms. Retrieval and ranking medians were 4.13 ms and .54 ms from separate samples. A CPU loop implies about 4.23 CPU-seconds per thousand queries, versus 4.88 for the previous hybrid and .23 for BM25. At R per CPU-hour, engine compute alone is roughly `4.23 × R / 3600` per thousand, one thousandth of that per query. No hosted inference charge. This small, local run excludes hosting, idle capacity and production traffic. Both hybrid runs build the same indexes. The share of routed requests will depend on the language mix.

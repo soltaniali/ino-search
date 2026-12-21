@@ -30,7 +30,7 @@ class Case(Request):
 
 
 def cases(catalog: Catalog, split: str = "queries") -> list[Case]:
-    path = HERE / f"{split}.json"
+    path = HERE / ("queries.json" if split == "spellings" else f"{split}.json")
     rows = TypeAdapter(list[Case]).validate_json(path.read_bytes())
     if not rows or len({r.id for r in rows}) != len(rows):
         raise ValueError("Check missing or duplicate queries")
@@ -38,6 +38,13 @@ def cases(catalog: Catalog, split: str = "queries") -> list[Case]:
         eligible, _ = eligible_items(catalog, row.filters)
         if not row.grades or not row.grades.keys() <= eligible:
             raise ValueError(f"{row.id} has missing, unknown or filtered labels")
+    if split == "spellings":
+        spellings = json.loads((HERE / "spellings.json").read_text(encoding="utf-8"))
+        if set(spellings) != {row.id for row in rows}:
+            raise ValueError("Check spelling query IDs")
+        return [
+            Case(**{**row.model_dump(), "query": spellings[row.id]}) for row in rows
+        ]
     if split != "queries":
         return rows
     variants = json.loads((HERE / "languages.json").read_text(encoding="utf-8"))
@@ -78,6 +85,8 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
                 "ndcg@10": ndcg(ids, case.grades),
                 "top10": ids,
             }
+            if mode in ("aliases_first", "hybrid"):
+                results[case.id]["lexical_first"] = response.lexical_first
         summary = {}
         groups = ["all", *sorted({c.style for c in rows})]
         if any(c.language for c in rows):
@@ -88,6 +97,8 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
             ]
             summary[style] = {m: mean(r[m] for r in group) for m in METRICS}
             summary[style]["answered"] = sum(bool(r["top10"]) for r in group)
+            if mode in ("aliases_first", "hybrid"):
+                summary[style]["lexical_first"] = sum(r["lexical_first"] for r in group)
         report[mode] = {"summary": summary, "queries": results}
     return report
 
@@ -95,7 +106,9 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--split", choices=["queries", "dev", "check", "filtered"], default="queries"
+        "--split",
+        choices=["queries", "dev", "check", "filtered", "spellings"],
+        default="queries",
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

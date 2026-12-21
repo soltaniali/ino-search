@@ -22,7 +22,7 @@ def main():
         (HERE / "negatives.json").read_bytes()
     )
     positive = [row.request() for row in cases(catalog)]
-    for mode in ("lexical", "semantic", "ungated", "strict", "hybrid"):
+    for mode in ("lexical", "semantic", "ungated", "strict", "previous", "hybrid"):
         accepted = sum(bool(engine.search(req, mode)[0].results) for req in positive)
         print(f"{mode}: answered {accepted}/{len(positive)} answerable queries")
         for filtered in (False, True):

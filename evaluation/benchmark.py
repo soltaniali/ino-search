@@ -26,7 +26,7 @@ from search.model import WEIGHTS
 
 from .run import cases
 
-MODES = ("lexical", "semantic", "hybrid")
+MODES = ("lexical", "semantic", "previous", "hybrid")
 
 
 def describe(samples):

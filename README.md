@@ -11,6 +11,8 @@
 
 The same FastAPI endpoint handles all four forms. Persian and recognized Finglish queries use the supplied Persian display text. English uses the original title or caption. IDs, brand, category and attributes stay stable across scripts.
 
+Try `hendzefri meshkii` for هندزفری مشکی. Neither spelling needs an entry in the alias table. The service builds a phonetic index from the Persian catalog at startup. When the evidence is strong it ranks lexical matches and relevant linked products without running the encoder. Weak evidence falls back to the original hybrid. [Compare the two policies](evaluation/REPORT.md#finglish-comparison).
+
 [Technical note](TECHNICAL_NOTE.pdf) · [Evaluation](evaluation/REPORT.md) · [Ranking details](DESIGN.md) · [Submission](SUBMISSION.md)
 
 ## Run
@@ -67,7 +69,8 @@ Filters are optional. A post needs one trusted linked product satisfying every a
 Responses include the original trimmed query, mode, engine latency in milliseconds and ordered results. Each item has `id`, `type`, `title`, `score` and `matched_signals`. Products can include price, stock, brand, category, attributes and a supporting post. Posts include creator or seller, source, eligible product IDs and the catalog's `negative_review` flag. Unknown optional fields are omitted. Scores order one response and can exceed 1. A direct `partial_match` indicates weak evidence supported by both channels.
 
 - `GET /health` returns the active mode, model-loaded flag and catalog counts. `GET /ready` returns 503 when the default server has fallen back to BM25. Search remains usable.
-- HTTP 422 includes validation details. Empty results return HTTP 200 without relaxing filters. Requests log mode, count and engine time without query text.
+- `mode` identifies the active policy. `lexical_first: true` means the request took the Finglish shortcut. The default policy can report `mode: "hybrid"` and skip the encoder on that request.
+- HTTP 422 includes validation details. Empty results return HTTP 200 without relaxing filters. Requests log mode, route, count and engine time without query text.
 
 ## Data and code
 
@@ -75,7 +78,7 @@ The 43 [product rows](data/products.json) and 26 [posts](data/posts.json) are sy
 
 - Products require `id` and `title`. Optional fields include `title_fa`, `description_fa`, `brand`, `category`, `description`, string-valued `attributes`, integer `price` and boolean `available`.
 - Posts require `id` and `caption`. They can include `caption_fa`, `creator`, `seller`, `product_ids`, `verified`, `negative_review` and a string map in `source`. The feed supplies trust and negative flags. Both default to false. Source never affects rank.
-- Primary text can itself be Persian. If a translation is missing, display falls back to the original. Finglish support uses a finite vocabulary in [text.py](search/text.py). Unrecognized spellings can miss.
+- Primary text can itself be Persian. If a translation is missing, display falls back to the original. [Finglish matching](search/finglish.py) extends the existing [exact aliases](search/text.py) for free text. New Persian names become searchable on rebuild. Short or ambiguous spellings can still miss.
 
 `search/catalog.py` validates the snapshot. `model.py` handles explicit downloads. `retrieval.py` builds BM25 and vector indexes. `ranking.py` enforces eligibility, fuses scores and removes duplicates. `config.py` holds settings. `engine.py` and `api.py` serve the request.
 
@@ -86,6 +89,7 @@ uv run --locked python -m pytest -q
 uv run --locked python -m evaluation.run --output local-results.json
 uv run --locked python -m evaluation.run --split check
 uv run --locked python -m evaluation.run --split filtered
+uv run --locked python -m evaluation.run --split spellings
 uv run --locked python -m evaluation.calibrate
 uv run --locked python -m evaluation.abstention
 uv run --locked python -m evaluation.benchmark --output local-benchmark.json
