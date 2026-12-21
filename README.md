@@ -13,7 +13,21 @@ The same FastAPI endpoint handles all four forms. Persian and recognized Finglis
 
 Try `hendzefri meshkii` for هندزفری مشکی. Neither spelling needs an entry in the alias table. The service builds a phonetic index from the Persian catalog at startup. When the evidence is strong it ranks lexical matches and relevant linked products without running the encoder. Weak evidence falls back to the hybrid. See [measurements and failure cases](evaluation/REPORT.md).
 
-[Technical note](TECHNICAL_NOTE.pdf) · [Evaluation](evaluation/REPORT.md) · [Ranking details](DESIGN.md) · [Submission](SUBMISSION.md)
+## Where to find everything
+
+| Topic / Assignment Question | Document |
+|---|---|
+| Setup, API contract, data format & verification commands | This [README.md](README.md) |
+| C4 architecture diagrams (Container & Component) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#1-how-the-system-works) |
+| Baseline vs. improvements (BM25, hybrid & social-commerce additions) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#2-baseline-vs-improvements) |
+| Why no LLMs in default path (and where a small LLM helps) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#3-why-we-did-not-use-llms-and-where-a-small-llm-would-help) |
+| Scaling to millions, user behavior, stale data/wrong links & monitoring | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#4-discussion-topics-from-assignment-page-5) |
+| Why NumPy instead of FAISS (and 1,000+ item dataset caveat) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#5-why-we-did-not-use-faiss-and-dataset-size-trade-off) |
+| Flat 128-token text trade-off, visual/multimodal gap & failure modes | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#6-known-limitations-missing-modalities--failure-modes) |
+| What to optimize & replace next (E5/CLIP/SigLIP, OCR/ASR, LTR, ANN) | [TECHNICAL_DECISIONS.md](TECHNICAL_DECISIONS.md#7-what-to-optimize--replace-next) |
+| Detailed ranking math, normalization & scaling notes | [DESIGN.md](DESIGN.md) |
+| Evaluation metrics, abstention probes, error analysis & local benchmarks | [evaluation/REPORT.md](evaluation/REPORT.md) |
+| Concise PDF summary & submission overview | [TECHNICAL_NOTE.pdf](TECHNICAL_NOTE.pdf) · [SUBMISSION.md](SUBMISSION.md) |
 
 ## Run
 
@@ -66,7 +80,7 @@ curl -sS http://127.0.0.1:8000/search -H 'Content-Type: application/json' -d '{"
 
 Filters are optional. A post needs one trusted linked product satisfying every active condition. Only qualifying links are exposed. Unlinked posts remain searchable without filters. Free text can trigger checks for conflicting attributes, missing measurements and simple negation. Use explicit filters for guarantees.
 
-Responses include the original trimmed query, mode, engine latency in milliseconds and ordered results. Each item has `id`, `type`, `title`, `score` and `matched_signals`. Products can include price, stock, brand, category, attributes and a supporting post. Posts include creator or seller, source, eligible product IDs and the catalog's `negative_review` flag. Unknown optional fields are omitted. Scores order one response and can exceed 1. A direct `partial_match` indicates weak evidence supported by both channels.
+Responses include the original trimmed query, mode, engine latency in milliseconds and ordered results. Each item has `id`, `type`, `title`, `score`, `matched_signals` and `score_breakdown` (per-stage numeric contributions summing to `score`). Products can include a `snippet` (from the description), price, stock, brand, category, attributes and a supporting post (`via_post`). Posts include creator or seller, source, eligible product IDs and the catalog's `negative_review` flag. Unknown optional fields are omitted. Scores order one response and can exceed 1. A direct `partial_match` indicates weak evidence supported by both channels.
 
 - `GET /health` returns the active mode, model-loaded flag and catalog counts. `GET /ready` returns 503 when the default server has fallen back to BM25. Search remains usable.
 - `mode` identifies the active policy. `lexical_first: true` means the request took the Finglish shortcut. The default policy can report `mode: "hybrid"` and skip the encoder on that request.

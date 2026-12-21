@@ -1,6 +1,6 @@
 """Eligibility, score composition, post evidence and result diversity."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from . import config as cfg
@@ -43,6 +43,7 @@ class Candidate:
     score: float
     signals: list[str]
     via: str | None = None
+    breakdown: dict[str, float] = field(default_factory=dict)
 
 
 def fuse(
@@ -54,11 +55,17 @@ def fuse(
     query: str = "",
 ) -> dict[str, Candidate]:
     if mode == "lexical":
-        return {key: Candidate(v, ["lexical"]) for key, v in lexical.items()}
+        return {
+            key: Candidate(v, ["lexical"], breakdown={"lexical": v})
+            for key, v in lexical.items()
+        }
     nearest = sorted(dense, key=lambda key: (-dense[key], key))[: cfg.DENSE_DEPTH]
     semantic = {key: dense[key] for key in nearest if dense[key] > 0}
     if mode == "semantic":
-        return {key: Candidate(v, ["semantic"]) for key, v in semantic.items()}
+        return {
+            key: Candidate(v, ["semantic"], breakdown={"semantic": v})
+            for key, v in semantic.items()
+        }
     # Decide whether to answer once. Do not zero weak cosine evidence on lexical hits.
     weak = (
         max(lexical.values(), default=0) < cfg.MIN_LEXICAL
@@ -84,14 +91,15 @@ def fuse(
     out = {}
     for key in lexical.keys() | semantic.keys():
         signals = ["partial_match"] if weak else []
+        breakdown = {}
         if key in lexical:
             signals.append("lexical")
+            breakdown["lexical"] = cfg.LEXICAL_WEIGHT * lexical[key]
         if key in semantic:
             signals.append("semantic")
-        score = cfg.LEXICAL_WEIGHT * lexical.get(key, 0) + (
-            1 - cfg.LEXICAL_WEIGHT
-        ) * semantic.get(key, 0)
-        out[key] = Candidate(score, signals)
+            breakdown["semantic"] = (1 - cfg.LEXICAL_WEIGHT) * semantic[key]
+        score = sum(breakdown.values())
+        out[key] = Candidate(score, signals, breakdown=breakdown)
     return out
 
 
@@ -129,7 +137,10 @@ def boost_direct(catalog: Catalog, query: str, pool: dict[str, Candidate]) -> No
         elif content:
             lift = cfg.INTENT_BONUS
             candidate.signals.append("content_intent")
-        candidate.score *= 1 + lift
+        if lift:
+            before = candidate.score
+            candidate.score *= 1 + lift
+            candidate.breakdown["direct_boost"] = candidate.score - before
 
 
 def propagate(
@@ -151,7 +162,12 @@ def propagate(
                     if pid in pool
                     else []
                 )
-                pool[pid] = Candidate(score, [*direct, "linked_post"], post_id)
+                pool[pid] = Candidate(
+                    score,
+                    [*direct, "linked_post"],
+                    post_id,
+                    breakdown={"linked_post": score},
+                )
 
 
 def caption_terms(post: Post):
@@ -247,7 +263,9 @@ def rank(
                 and product.available is False
                 and normalize(product.title) in stocked
             ):
+                before = item.score
                 item.score *= 0.85
+                item.breakdown["out_of_stock"] = item.score - before
                 item.signals.append("out_of_stock")
             if (
                 len(categories) == 1
@@ -256,7 +274,9 @@ def rank(
                 and "attribute" in item.signals
                 and "title" not in item.signals
             ):
+                before = item.score
                 item.score *= 0.5
+                item.breakdown["category_mismatch"] = item.score - before
                 item.signals.append("category_mismatch")
             if "title" in item.signals and not cfg.CONTENT_CUES.intersection(terms):
                 # Reward a complete product identity, but never an accessory
@@ -271,7 +291,9 @@ def rank(
                 if terms <= set(tokens(" ".join(fields))) or (
                     product.title_fa and set(tokens(product.title_fa)) <= terms
                 ):
+                    before = item.score
                     item.score *= 1.25
+                    item.breakdown["exact_product"] = item.score - before
                     item.signals.append("exact_product")
 
     persian = bool(PERSIAN.search(rewrite(request.query)))
@@ -287,12 +309,19 @@ def rank(
 
     for key in sorted(pool, key=order):
         item = pool[key]
+        breakdown = {k: round(v, 4) for k, v in item.breakdown.items()}
         if key in catalog.products:
             p = catalog.products[key]
             identity = product_key(p)
             if identity in products_seen:
                 continue
             products_seen.add(identity)
+            raw_snippet = p.description_fa if persian and p.description_fa else p.description
+            snippet = (
+                raw_snippet[:157].rstrip() + "..."
+                if raw_snippet and len(raw_snippet) > 160
+                else raw_snippet
+            )
             hit = Hit(
                 id=key,
                 type="product",
@@ -304,6 +333,8 @@ def rank(
                 attributes=p.attributes,
                 score=item.score,
                 matched_signals=item.signals,
+                score_breakdown=breakdown,
+                snippet=snippet,
                 via_post=item.via,
             )
         else:
@@ -325,6 +356,7 @@ def rank(
                 negative_review=post.negative_review,
                 score=item.score,
                 matched_signals=item.signals,
+                score_breakdown=breakdown,
                 creator=post.creator or post.seller,
                 source=post.source,
                 product_ids=list(links[key]),

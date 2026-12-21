@@ -25,9 +25,11 @@ def test_contract_and_grounded_fields(client):
     assert data["mode"] in ("lexical", "hybrid")
     assert 0 < len(data["results"]) <= 10
     for hit in data["results"]:
-        assert {"id", "type", "title", "score", "matched_signals"} <= hit.keys()
+        assert {"id", "type", "title", "score", "matched_signals", "score_breakdown"} <= hit.keys()
+        assert sum(hit["score_breakdown"].values()) == pytest.approx(hit["score"], abs=1e-3)
         if hit["type"] == "product":
             assert hit["price"] <= 5000000 and hit["category"] == "shoes"
+            assert hit.get("snippet")
         else:
             assert hit["product_ids"] and hit["source"]["platform"]
     if data["mode"] == "hybrid":

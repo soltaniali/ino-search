@@ -138,6 +138,8 @@ class Hit(Record):
     title: str
     score: float
     matched_signals: list[str]
+    score_breakdown: dict[str, float] | None = None
+    snippet: str | None = None
     brand: str | None = None
     category: str | None = None
     price: int | None = None
