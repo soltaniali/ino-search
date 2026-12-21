@@ -90,6 +90,7 @@ uv run --locked python -m evaluation.run --output local-results.json
 uv run --locked python -m evaluation.run --split check
 uv run --locked python -m evaluation.run --split filtered
 uv run --locked python -m evaluation.run --split spellings
+uv run --locked python -m evaluation.rerank --output local-rerank.json
 uv run --locked python -m evaluation.calibrate
 uv run --locked python -m evaluation.abstention
 uv run --locked python -m evaluation.benchmark --output local-benchmark.json

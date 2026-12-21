@@ -30,6 +30,29 @@ Run `python -m evaluation.run` and repeat with `--split spellings` in the locked
 - Of the 20 original Finglish requests, eight improved in nDCG, eight tied and four declined. The declines were E2, E3, A1 and N1. For E2, the headphone case `p24` displaced the headphones `p23`. On the alternate set ten improved, seven tied and three declined. The separate filtered F9 sunscreen request also lost .1082 nDCG when a post displaced the matte product.
 - The 60 other primary requests, eight English checks and ten non-Finglish filtered requests kept identical top-ten lists, including empty responses. Tests compare complete hits against `previous`. English and Finglish share an alphabet, so this check cannot rule out false routing of unfamiliar names.
 
+## Can semantic reranking recover the four losses?
+
+**Keep the current lexical-first policy.** The 50/50 blend recovered three losses and improved the fourth. It also hurt seven other original queries. A relative boost preserved recall but its small nDCG gain on the original queries reversed on alternate spellings.
+
+Run `uv run --locked python -m evaluation.rerank` to reproduce the [comparison](rerank-results.json). The [experiment](rerank.py) uses the same resolved text, eligibility, BM25 candidates, field rules, trusted links and deduplication. Only requests already accepted by the Finglish route get an extra MiniLM encoding. The blend averages normalized BM25 and positive cosine. The exploratory relative boost multiplies BM25 by one plus positive cosine. Both apply before field boosts and link transfer. No weights were fitted. These are bi-encoder scores. Neither method can introduce a new semantic candidate.
+
+| Original Finglish nDCG@10 | Pre-routing hybrid | Current | 50/50 blend | Relative boost |
+|---|---:|---:|---:|---:|
+| E2 · headphones | .9639 | .6590 | .9639 | .9639 |
+| E3 · red mug | .9448 | .9328 | .9448 | .9328 |
+| A1 · waterproof running shoes | .9609 | .8344 | .9609 | .8344 |
+| N1 · lightweight backpack | .4767 | .4099 | .4366 | .4644 |
+
+The blend puts the headset ahead of its case, the mug demonstration fourth and the second relevant running shoe ahead of a jacket. For N1 it moves backpack `p15` from sixth to fourth. Relevant post `s08` was tenth before routing and has no lexical match, so reranking alone cannot restore it. On N5, the blend moves the tea spill demo from first to third and drops the mug out of the top ten.
+
+| Recall@5 / nDCG@10 | Current | 50/50 blend | Relative boost |
+|---|---:|---:|---:|
+| 20 original | .8533 / .8617 | .7867 / .8259 | .8533 / .8695 |
+| 20 alternate spellings | .8133 / .8221 | .7717 / .7853 | .8133 / .8109 |
+| 12 filtered | .9583 / .9199 | .9583 / .9289 | .9583 / .9289 |
+
+Both variants restored filtered F9. The 78 Persian, English and mixed-script lists and all 16 negative probes were unchanged. The two spelling sets share judgments. The relative boost was tried after seeing the blend results. Independent queries are needed before selecting a policy. The serving benchmark below excludes both experiments.
+
 ## Ranking results
 
 Each pair is Recall@5 / nDCG@10. The JSON files contain every ranked ID list.
