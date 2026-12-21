@@ -52,7 +52,7 @@ _FINGLISH = {
     "نشتی": "nashti",
     "چای": "chai chay chaei",
     "گرم": "garm garme",
-    "شال": "shal shale",
+    "شال": "shal",
     "شیشه": "shishe",
     "پنجره": "panjere panjereye",
     "استایل": "estayl estayle",
@@ -167,8 +167,6 @@ TERMS = {
     "آموزش": "tutorial",
     "تور": "tour",
     "ریلز": "reel",
-    "بائو": "bao",
-    "لی": "lee",
 }
 STOP = frozenset(
     [

@@ -41,7 +41,16 @@ class Product(Record):
 
     @property
     def localized(self) -> str:
-        return " ".join(x for x in (self.title_fa, self.description_fa) if x)
+        if not (self.title_fa or self.description_fa):
+            return ""
+        fields = [
+            self.brand,
+            self.title_fa,
+            self.category,
+            *self.attributes.values(),
+            self.description_fa,
+        ]
+        return " ".join(x for x in fields if x)
 
     @property
     def text(self) -> str:

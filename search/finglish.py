@@ -41,9 +41,11 @@ class Finglish:
         self.protected = set(STOP)
         self.exact: dict[str, set[str]] = defaultdict(set)
         self.near: dict[str, set[str]] = defaultdict(set)
-        for document in documents:
+        self.context = defaultdict(set)
+        for doc_id, document in enumerate(documents):
             text = COMPOUNDS.sub(lambda m: m[0].replace(" ", ""), normalize(document))
             for word in WORDS.findall(text):
+                self.context[word].add(doc_id)
                 if word.isascii():
                     self.protected.add(word)
                 elif PERSIAN.match(word) and word.isalpha() and word not in STOP:
@@ -62,18 +64,28 @@ class Finglish:
                 for variant in edits(key):
                     self.near[variant].update(words)
 
-    def match(self, key: str) -> str | None:
+    def match(self, key: str, context: set[int] | None = None) -> str | None:
         candidates = self.exact.get(key)
+        if not candidates and len(key) == 4:
+            candidates = self.exact.get(key + "i")
         if not candidates and 5 <= len(key) <= 32:
             candidates = set(self.near.get(key, ()))
             for variant in edits(key):
                 index = self.near if "*" in variant else self.exact
                 candidates.update(index.get(variant, ()))
-        if candidates and len(candidates) == 1:
-            return next(iter(candidates))
+        if candidates:
+            # Exact sound > one edit. Break collisions by shared documents
+            # with the rest of the query. Abstain on unresolved ties.
+            evidence = {
+                w: len(self.context[w] & (context or set())) for w in candidates
+            }
+            best = max(evidence.values())
+            winners = [w for w in candidates if evidence[w] == best]
+            if len(winners) == 1:
+                return winners[0]
         return None
 
-    def resolve(self, query: str, *, infer: bool = True) -> str | None:
+    def resolve(self, query: str) -> str | None:
         """Return a lexical query only when there is enough Finglish evidence."""
         text = normalize(query)
         if PERSIAN.search(text):
@@ -82,29 +94,36 @@ class Finglish:
         known = any(
             len(w) >= 4 and w in LATIN and tokens(w) for w in words - self.protected
         )
-        if not infer:
-            return rewrite(text) if known else None
         if not known and words & STOP:
             return None
         # Preserve existing multiword rewrites before looking at individual words.
         text = rewrite(text)
         inferred = {}
         strong = False
-        for word in set(WORDS.findall(text)):
+        parts = set(WORDS.findall(text))
+        context = set().union(*(self.context.get(w, set()) for w in parts))
+        # Resolve unambiguous forms first so they can disambiguate neighbours.
+        for word in sorted(
+            parts, key=lambda w: (len(self.exact.get(sound_key(w), ())), w)
+        ):
             if word in self.protected or not re.fullmatch("[a-z]{4,}", word):
                 continue
             if word.endswith("s") and word[:-1] in self.protected:
                 continue
             key = sound_key(word)
-            if match := self.match(key):
+            if match := self.match(key, context):
+                context.update(self.context[match])
                 inferred[word] = match
-                # Short keys collide easily. Use them alone only with a
-                # distinctive digraph or repeated vowel and no edit.
-                distinctive = len(key) >= 4 or bool(
-                    re.search(r"[SCXJq]", key) or re.search(r"([aeiou])\1", word)
-                )
+                # One fuzzy match alone is weak evidence in English.
                 if word not in self.prefixes:
-                    strong |= distinctive and (key in self.exact or len(words) == 1)
+                    strong |= key in self.exact and (
+                        len(key) >= 4 or bool(re.search(r"([aeiou])\1", word))
+                    )
+                    strong |= (
+                        len(words) == 1
+                        and len(key) >= 5
+                        and bool(re.search(r"(sh|kh|zh|gh)", word))
+                    )
         if not (known or strong or len(set(inferred.values())) >= 2):
             return None
         return WORDS.sub(lambda m: inferred.get(m[0], m[0]), text)

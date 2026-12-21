@@ -10,8 +10,13 @@ from .text import rewrite, tokens
 
 
 class BM25:
-    def __init__(self, texts: dict[str, str]):
-        docs = {key: Counter(tokens(text)) for key, text in texts.items()}
+    def __init__(self, texts: dict[str, str], localized: dict[str, str] | None = None):
+        # Union by maximum term count. A translation cannot repeat a vote.
+        translations = localized or {}
+        docs = {
+            key: Counter(tokens(text)) | Counter(tokens(translations.get(key, "")))
+            for key, text in texts.items()
+        }
         n = len(docs)
         self.unseen_idf = math.log1p((n + 0.5) / 0.5)
         mean_length = sum(c.total() for c in docs.values()) / n or 1
@@ -68,10 +73,16 @@ class Dense:
         self.session = ort.InferenceSession(
             str(folder / WEIGHTS), options, providers=["CPUExecutionProvider"]
         )
-        # A translation is another view of the same item, never an extra vote.
-        views = [*texts.items(), *localized.items()]
-        self.ids = [key for key, _ in views]
-        self.matrix = np.stack([self.encode(text) for _, text in views])
+        # One unit vector per item, independent of how many views exist.
+        self.ids = list(texts)
+        vectors = []
+        for key, text in texts.items():
+            vector = self.encode(text)
+            if key in localized:
+                vector = vector + self.encode(localized[key])
+                vector /= max(np.linalg.norm(vector), 1e-12)
+            vectors.append(vector)
+        self.matrix = np.stack(vectors)
 
     def encode(self, text: str):
         import numpy as np
@@ -91,8 +102,8 @@ class Dense:
 
     def search(self, query: str, eligible: set[str]) -> dict[str, float]:
         scores = self.matrix @ self.encode(query)
-        best = {}
-        for key, score in zip(self.ids, scores):
-            if key in eligible:
-                best[key] = max(best.get(key, -1.0), float(score))
-        return best
+        return {
+            key: float(score)
+            for key, score in zip(self.ids, scores, strict=True)
+            if key in eligible
+        }

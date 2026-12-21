@@ -6,7 +6,7 @@ from search.ranking import eligible_items, fuse, rank
 
 def test_fusion_preserves_scale_and_signal_provenance():
     pool = fuse(
-        {"a": 0.8, "b": 0.2}, {"b": 0.6, "c": 0.9, "a": 0.1, "d": 0.05}, "fusion"
+        {"a": 0.8, "b": 0.2}, {"b": 0.6, "c": 0.9, "a": 0.1, "d": 0.05}, "hybrid"
     )
     assert set(pool) == {"a", "b", "c", "d"}
     assert pool["a"].score == pytest.approx(0.45)
@@ -16,12 +16,8 @@ def test_fusion_preserves_scale_and_signal_provenance():
     assert pool["c"].score == pytest.approx(0.45)
 
 
-def test_weak_evidence_can_abstain_and_rrf_rewards_agreement():
+def test_weak_evidence_can_abstain():
     assert not fuse({"x": 0.04}, {"x": 0.3}, "hybrid")
-    assert fuse({"x": 0.04}, {"x": 0.3}, "ungated")
-    pool = fuse({"x": 0.6, "y": 0.4}, {"y": 0.7}, "rrf")
-    assert pool["y"].score == pytest.approx(1 / 62 + 1 / 61)
-    assert pool["y"].score > pool["x"].score
 
 
 def test_partial_results_require_distinct_terms_on_one_candidate():
@@ -30,7 +26,6 @@ def test_partial_results_require_distinct_terms_on_one_candidate():
     pool = fuse(scores, scores, "hybrid", catalog=catalog, query="Nike سفید")
     assert list(pool) == ["p01"] and "partial_match" in pool["p01"].signals
     assert not fuse(scores, scores, "hybrid", catalog=catalog, query="nike Nike")
-    assert not fuse(scores, scores, "strict", catalog=catalog, query="nike white")
 
 
 def test_black_alone_cannot_buy_a_fixed_score_increase():

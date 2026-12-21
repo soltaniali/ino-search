@@ -6,3 +6,6 @@ __pycache__/
 .ruff_cache/
 *.pyc
 .env
+local-*.json
+evaluation/*results.json
+evaluation/benchmark.json

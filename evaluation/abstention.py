@@ -22,18 +22,24 @@ def main():
         (HERE / "negatives.json").read_bytes()
     )
     positive = [row.request() for row in cases(catalog)]
-    for mode in ("lexical", "semantic", "ungated", "strict", "previous", "hybrid"):
+    hard = TypeAdapter(list[Request]).validate_json(
+        (HERE / "hard-negatives.json").read_bytes()
+    )
+    for mode in ("lexical", "semantic", "hybrid"):
         accepted = sum(bool(engine.search(req, mode)[0].results) for req in positive)
         print(f"{mode}: answered {accepted}/{len(positive)} answerable queries")
-        for filtered in (False, True):
-            subset = [req for req in probes if req.filters.active == filtered]
+        for label, subset in (
+            ("general", [r for r in probes if not r.filters.active]),
+            ("impossible", [r for r in probes if r.filters.active]),
+            ("shopping", hard),
+        ):
             errors = []
             for req in subset:
                 hits = engine.search(req, mode)[0].results
                 if hits:
                     errors.append((req.query, hits[0].id))
             print(
-                f"  filtered={filtered}: false answers {len(errors)}/{len(subset)}",
+                f"  {label}: false answers {len(errors)}/{len(subset)}",
                 json.dumps(errors, ensure_ascii=False),
             )
 

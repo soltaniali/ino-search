@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import random
 from pathlib import Path
 from statistics import mean
 from typing import Literal, get_args
@@ -85,7 +86,7 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
                 "ndcg@10": ndcg(ids, case.grades),
                 "top10": ids,
             }
-            if mode in ("aliases_first", "hybrid"):
+            if mode in ("lexical", "hybrid"):
                 results[case.id]["lexical_first"] = response.lexical_first
         summary = {}
         groups = ["all", *sorted({c.style for c in rows})]
@@ -97,29 +98,53 @@ def evaluate(engine: Engine, rows: list[Case]) -> dict:
             ]
             summary[style] = {m: mean(r[m] for r in group) for m in METRICS}
             summary[style]["answered"] = sum(bool(r["top10"]) for r in group)
-            if mode in ("aliases_first", "hybrid"):
+            if mode in ("lexical", "hybrid"):
                 summary[style]["lexical_first"] = sum(r["lexical_first"] for r in group)
         report[mode] = {"summary": summary, "queries": results}
     return report
+
+
+def paired_interval(report, rows, metric):
+    """Resample source intents together with all of their translations."""
+    clusters = {}
+    for row in rows:
+        key = row.id.split("-", 1)[-1] if row.language else row.id
+        delta = (
+            report["hybrid"]["queries"][row.id][metric]
+            - report["lexical"]["queries"][row.id][metric]
+        )
+        clusters.setdefault(key, []).append(delta)
+    values = [mean(group) for group in clusters.values()]
+    rng = random.Random(42)
+    draws = sorted(
+        sum(rng.choices(values, k=len(values))) / len(values) for _ in range(5000)
+    )
+    return draws[125], draws[4874]
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--split",
-        choices=["queries", "dev", "check", "filtered", "spellings"],
+        choices=["queries", "dev", "check", "filtered", "spellings", "fresh"],
         default="queries",
     )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     catalog = Catalog.load()
-    report = evaluate(Engine(catalog), cases(catalog, args.split))
+    rows = cases(catalog, args.split)
+    report = evaluate(Engine(catalog), rows)
     print("mode         group       Recall@5  nDCG@10   answered")
     for mode, res in report.items():
         for label, scores in res["summary"].items():
             print(
-                f"{mode:12} {label:10}  {scores['recall@5']:.4f}    {scores['ndcg@10']:.4f}    {scores['answered']}"
+                f"{mode:12} {label:10}  {scores['recall@5']:.1%}    {scores['ndcg@10']:.1%}    {scores['answered']}"
             )
+    for metric in METRICS:
+        lo, hi = paired_interval(report, rows, metric)
+        print(
+            f"Hybrid minus lexical {metric} paired 95% interval: {lo:+.1%} to {hi:+.1%}"
+        )
     if args.output:
         # Wrap between records to keep arrays of ranked IDs together.
         output = json.dumps(report, ensure_ascii=False).replace('}, "', '},\n"')

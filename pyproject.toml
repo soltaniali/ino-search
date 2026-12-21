@@ -1,7 +1,7 @@
 [project]
 name = "ino-search"
 version = "0.1.0"
-description = "Mixed product and post retrieval on a small English catalog"
+description = "Persian-first product and post search with English and Finglish support"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi>=0.119,<1",

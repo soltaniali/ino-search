@@ -11,7 +11,7 @@
 
 The same FastAPI endpoint handles all four forms. Persian and recognized Finglish queries use the supplied Persian display text. English uses the original title or caption. IDs, brand, category and attributes stay stable across scripts.
 
-Try `hendzefri meshkii` for هندزفری مشکی. Neither spelling needs an entry in the alias table. The service builds a phonetic index from the Persian catalog at startup. When the evidence is strong it ranks lexical matches and relevant linked products without running the encoder. Weak evidence falls back to the original hybrid. [Compare the two policies](evaluation/REPORT.md#finglish-comparison).
+Try `hendzefri meshkii` for هندزفری مشکی. Neither spelling needs an entry in the alias table. The service builds a phonetic index from the Persian catalog at startup. When the evidence is strong it ranks lexical matches and relevant linked products without running the encoder. Weak evidence falls back to the hybrid. See [measurements and failure cases](evaluation/REPORT.md).
 
 [Technical note](TECHNICAL_NOTE.pdf) · [Evaluation](evaluation/REPORT.md) · [Ranking details](DESIGN.md) · [Submission](SUBMISSION.md)
 
@@ -27,7 +27,7 @@ uv run --locked uvicorn search.api:create_app --factory --host 127.0.0.1 --port 
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) and try **POST /search**. Startup builds both indexes from JSON. Restart after catalog or model changes. The warning about `s23` is intentional. Its linked product has been retired.
 
-The model command checks SHA-256 for the pinned [multilingual MiniLM files](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42). The tokenizer and quantized AVX2 weights total about 128 MB in `.model/multilingual/`. An older English model in `.model/` is ignored. Tested on Windows x64 with CPython 3.12.14 and uv 0.12.10. No keys, GPU or remote inference.
+The model command checks SHA-256 for the pinned [multilingual MiniLM files](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42). The tokenizer and quantized AVX2 weights total about 128 MB in `.model/multilingual/`. Tested on Windows x64 with CPython 3.12.14 and uv 0.12.10. No keys, GPU or remote inference.
 
 Skip the model command for offline BM25 after installing dependencies. Alternatively copy both verified files from another machine. Missing or invalid weights trigger lexical fallback. A native runtime error with valid files fails startup.
 
@@ -64,7 +64,7 @@ curl -sS http://127.0.0.1:8000/search -H 'Content-Type: application/json' -d '{"
 | `filters.max_price` | Inclusive nonnegative integer or string of Persian, Arabic or ASCII digits. Strings allow properly grouped thousands. No currency conversion. |
 | `filters.available` | Boolean. True requires known stock. False requires known unavailability. |
 
-Filters are optional. A post needs one trusted linked product satisfying every active condition. Only qualifying links are exposed. Unlinked posts remain searchable without filters. Price, stock and category mentioned in free text are soft evidence at most. Use explicit filters for guarantees.
+Filters are optional. A post needs one trusted linked product satisfying every active condition. Only qualifying links are exposed. Unlinked posts remain searchable without filters. Free text can trigger checks for conflicting attributes, missing measurements and simple negation. Use explicit filters for guarantees.
 
 Responses include the original trimmed query, mode, engine latency in milliseconds and ordered results. Each item has `id`, `type`, `title`, `score` and `matched_signals`. Products can include price, stock, brand, category, attributes and a supporting post. Posts include creator or seller, source, eligible product IDs and the catalog's `negative_review` flag. Unknown optional fields are omitted. Scores order one response and can exceed 1. A direct `partial_match` indicates weak evidence supported by both channels.
 
@@ -74,7 +74,7 @@ Responses include the original trimmed query, mode, engine latency in millisecon
 
 ## Data and code
 
-The 43 [product rows](data/products.json) and 26 [posts](data/posts.json) are synthetic, including prices, inventory and creator examples. Both files are UTF-8 JSON arrays. Duplicate IDs or invalid types fail startup.
+The 43 [product rows](data/products.json) and 26 [posts](data/posts.json) are synthetic, including prices, inventory and creator examples. Both files are UTF-8 JSON arrays. Duplicate removal leaves 42 products and 25 posts for indexing. Duplicate IDs or invalid types fail startup.
 
 - Products require `id` and `title`. Optional fields include `title_fa`, `description_fa`, `brand`, `category`, `description`, string-valued `attributes`, integer `price` and boolean `available`.
 - Posts require `id` and `caption`. They can include `caption_fa`, `creator`, `seller`, `product_ids`, `verified`, `negative_review` and a string map in `source`. The feed supplies trust and negative flags. Both default to false. Source never affects rank.
@@ -84,7 +84,7 @@ The 43 [product rows](data/products.json) and 26 [posts](data/posts.json) are sy
 
 ## Verify
 
-The [optional cross-encoder comparison](evaluation/REPORT.md#multilingual-cross-encoder) and [blind review](evaluation/REPORT.md#independent-assessment) run separately from the service. They add no API dependencies or startup work.
+The commands below regenerate results locally. The main set contains 20 intents in four language forms. Separate sets cover alternative spellings, filters, English checks and 16 additional intents.
 
 ```sh
 uv run --locked python -m pytest -q
@@ -92,7 +92,7 @@ uv run --locked python -m evaluation.run --output local-results.json
 uv run --locked python -m evaluation.run --split check
 uv run --locked python -m evaluation.run --split filtered
 uv run --locked python -m evaluation.run --split spellings
-uv run --locked python -m evaluation.rerank --output local-rerank.json
+uv run --locked python -m evaluation.run --split fresh
 uv run --locked python -m evaluation.calibrate
 uv run --locked python -m evaluation.abstention
 uv run --locked python -m evaluation.benchmark --output local-benchmark.json
