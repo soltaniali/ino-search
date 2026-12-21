@@ -8,6 +8,7 @@ from time import perf_counter
 from . import model
 from .catalog import Catalog, Hit, Record, Request
 from .config import MODEL
+from .finglish import Finglish
 from .ranking import Mode, eligible_items, rank
 from .retrieval import BM25, Dense, tokens
 
@@ -19,6 +20,7 @@ class Response(Record):
     results: list[Hit]
     latency_ms: float
     mode: Mode
+    lexical_first: bool = False
 
 
 @dataclass
@@ -38,9 +40,11 @@ class Engine:
         localized = {
             key: doc.localized for key, doc in records.items() if doc.localized
         }
-        self.bm25 = BM25(
-            {key: f"{text} {localized.get(key, '')}" for key, text in texts.items()}
-        )
+        documents = {
+            key: f"{text} {localized.get(key, '')}" for key, text in texts.items()
+        }
+        self.bm25 = BM25(documents)
+        self.finglish = Finglish(documents.values())
         self.dense = None
         if not lexical_only:
             if model.ready(folder):
@@ -54,6 +58,8 @@ class Engine:
         self, request: Request, mode: Mode = "hybrid"
     ) -> tuple[Response, Timings]:
         start = perf_counter()
+        # Only the serving policy and its alias-only ablation try this route.
+        route = mode in ("hybrid", "aliases_first")
         if self.dense is None:
             if mode != "lexical" and mode != "hybrid":
                 raise RuntimeError("Run python -m search.model before dense evaluation")
@@ -61,19 +67,41 @@ class Engine:
         eligible, links = eligible_items(self.catalog, request.filters)
         filtered = perf_counter()
         lexical, dense = {}, {}
+        lexical_first = False
+        ranking_request = request
         if eligible and tokens(request.query):
-            if mode != "semantic":
+            resolved = (
+                self.finglish.resolve(request.query, infer=mode != "aliases_first")
+                if route
+                else None
+            )
+            if resolved:
+                lexical = self.bm25.search(resolved, eligible, require_evidence=True)
+                lexical_first = bool(lexical)
+                if lexical_first:
+                    ranking_request = request.model_copy(update={"query": resolved})
+            if not lexical_first and mode != "semantic":
                 lexical = self.bm25.search(request.query, eligible)
-            if mode != "lexical":
+            if not lexical_first and mode != "lexical":
                 dense = self.dense.search(request.query, eligible)
         retrieved = perf_counter()
-        hits = rank(self.catalog, request, mode, links, lexical, dense)
+        ranking_mode = "hybrid" if mode in ("previous", "aliases_first") else mode
+        hits = rank(
+            self.catalog,
+            ranking_request,
+            ranking_mode,
+            links,
+            lexical,
+            dense,
+            lexical_first=lexical_first,
+        )
         end = perf_counter()
         response = Response(
             query=request.query,
             results=hits,
             latency_ms=round(1000 * (end - start), 4),
             mode=mode,
+            lexical_first=lexical_first,
         )
         return response, Timings(
             1000 * (filtered - start),

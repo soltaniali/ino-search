@@ -4,7 +4,7 @@ import math
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .config import K1, B
+from .config import K1, MIN_LEXICAL, B
 from .model import WEIGHTS
 from .text import rewrite, tokens
 
@@ -28,16 +28,28 @@ class BM25:
                     (key, self.idf[term] * freq * (K1 + 1) / (freq + prior))
                 )
 
-    def search(self, query: str, eligible: set[str]) -> dict[str, float]:
+    def search(
+        self, query: str, eligible: set[str], *, require_evidence: bool = False
+    ) -> dict[str, float]:
         terms = sorted(set(tokens(query)))
         scores = defaultdict(float)
+        shared = False
         for term in terms:
             for key, score in self.postings.get(term, ()):
                 if key in eligible:
+                    shared |= key in scores
                     scores[key] += score
         # Theoretical per-query upper bound. Independent of eligibility and outliers.
         bound = (K1 + 1) * sum(self.idf.get(t, self.unseen_idf) for t in terms)
-        return {key: score / bound for key, score in scores.items()}
+        normalized = {key: score / bound for key, score in scores.items()}
+        # With many unknown words a single weak overlap is unreliable.
+        if (
+            require_evidence
+            and not shared
+            and max(normalized.values(), default=0) < MIN_LEXICAL
+        ):
+            return {}
+        return normalized
 
 
 class Dense:

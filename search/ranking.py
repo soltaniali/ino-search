@@ -16,6 +16,8 @@ Mode = Literal[
     "no_links",
     "ungated",
     "strict",
+    "previous",
+    "aliases_first",
     "hybrid",
 ]
 
@@ -190,8 +192,16 @@ def rank(
     links: dict[str, tuple[str, ...]],
     lexical: dict[str, float],
     dense: dict[str, float],
+    *,
+    lexical_first: bool = False,
 ) -> list[Hit]:
-    pool = fuse(lexical, dense, mode, catalog=catalog, query=request.query)
+    pool = fuse(
+        lexical,
+        dense,
+        "lexical" if lexical_first else mode,
+        catalog=catalog,
+        query=request.query,
+    )
     if mode in ("no_links", "ungated", "strict", "hybrid"):
         boost_direct(catalog, request.query, pool)
     if mode in ("links_only", "ungated", "strict", "hybrid"):

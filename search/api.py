@@ -42,8 +42,9 @@ def create_app(engine: Engine | None = None, mode: Mode = "hybrid") -> FastAPI:
     def search(request: Request) -> Response:
         result, _ = app.state.engine.search(request, mode)
         log.info(
-            "search mode=%s results=%d ms=%.3f",
+            "search mode=%s lexical_first=%s results=%d ms=%.3f",
             result.mode,
+            result.lexical_first,
             len(result.results),
             result.latency_ms,
         )
