@@ -1,0 +1,18 @@
+[
+  {"id":"D01","language":"fa","style":"attribute","query":"بوت چرمی برای مسیر سنگلاخی","filters":{"available":true},"grades":{"p07":2}},
+  {"id":"D02","language":"fa","style":"exact","query":"بند یدک سفید ایر فورس","filters":{"max_price":100000},"grades":{"p10":2}},
+  {"id":"D03","language":"fa","style":"need","query":"برای یه هفته کوهپیمایی جا برای همه وسایلم میخوام","grades":{"p13":2}},
+  {"id":"D04","language":"fa","style":"content","query":"اون ویدیویی که قهوه تو کیف ریخت","grades":{"s18":2,"p28":1}},
+  {"id":"D05","language":"en","style":"attribute","query":"portable waterproof speakers for the swimming pool","grades":{"p39":2}},
+  {"id":"D06","language":"en","style":"exact","query":"Studio Monitor wired headphones for mixing","filters":{"max_price":1200000},"grades":{"p42":2}},
+  {"id":"D07","language":"en","style":"need","query":"keep my tablet separate from groceries in a tote","grades":{"p16":2}},
+  {"id":"D08","language":"en","style":"content","query":"three ways to wear a puffer in snow","grades":{"s12":2,"p19":1}},
+  {"id":"D09","language":"mixed","style":"exact","query":"پایه موبایل Pocket Stand","grades":{"p33":2,"s21":1}},
+  {"id":"D10","language":"mixed","style":"attribute","query":"شلوار linen بژ گشاد","filters":{"available":true},"grades":{"p22":2,"s11":1}},
+  {"id":"D11","language":"mixed","style":"need","query":"برای پوست خشک یه moisturizer بی بو","filters":{"max_price":300000},"grades":{"p32":2}},
+  {"id":"D12","language":"mixed","style":"content","query":"کلیپ جوراب خشک بعد از دویدن با GTX","grades":{"s02":2,"p04":1}},
+  {"id":"D13","language":"finglish","style":"exact","query":"Dawn loafer charmi bezh","grades":{"p40":2}},
+  {"id":"D14","language":"finglish","style":"attribute","query":"badgir zard kolah daar","filters":{"available":true},"grades":{"p20":2}},
+  {"id":"D15","language":"finglish","style":"need","query":"koole koochik baraye picnic ye rooze","grades":{"p12":2,"s26":1}},
+  {"id":"D16","language":"finglish","style":"content","query":"amoozeshe arayeshe baragh ba zede aftab","grades":{"s20":2,"p31":1}}
+]

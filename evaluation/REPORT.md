@@ -53,6 +53,45 @@ The blend puts the headset ahead of its case, the mug demonstration fourth and t
 
 Both variants restored filtered F9. The 78 Persian, English and mixed-script lists and all 16 negative probes were unchanged. The two spelling sets share judgments. The relative boost was tried after seeing the blend results. Independent queries are needed before selecting a policy. The serving benchmark below excludes both experiments.
 
+## Multilingual cross-encoder
+
+The default remains lexical-first for confident Finglish requests. The [offline experiment](challenge.py) scores up to ten query–item pairs jointly with [multilingual mMARCO MiniLM](https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/tree/1427fd652930e4ba29e8149678df786c240d8825). Run these commands after the standard model setup. The first downloads and verifies an additional 136 MB of files for the CPU experiment.
+
+```sh
+uv run --locked python -m evaluation.cross_encoder
+uv run --locked python -m evaluation.challenge --output local-challenge.json
+uv run --locked python -m evaluation.challenge --query "see my face better in online meetings"
+```
+
+[Results by query](challenge-results.json) use Recall@5 / nDCG@10. The [16 additional synthetic intents](fresh.json) were written before running the comparisons. They include four requests per language form, six with filters. Many use distinctive names or descriptions. They share the catalog author and were visible during analysis.
+
+| Policy | Main 80 | Spelling 20 | Filtered 12 | Check 8 | Additional 16 |
+|---|---:|---:|---:|---:|---:|
+| Current | .8477 / .8834 | .8133 / .8221 | .9583 / .9199 | .7500 / .8497 | 1.000 / .9873 |
+| Language rules | .8373 / .8765 | .8133 / .8180 | .9583 / .9199 | .7500 / .8497 | 1.000 / .9873 |
+| Cross-encoder | .7592 / .8493 | .6300 / .7487 | .9583 / .9596 | .8750 / .8452 | .9688 / .9930 |
+| Cross-encoder gate | .6748 / .7739 | .5383 / .6421 | .7500 / .7410 | .7500 / .7202 | .6875 / .6852 |
+| Guarded alternative | .8640 / .9013 | .8133 / .8221 | .9583 / .9199 | .8750 / .9357 | 1.000 / .9873 |
+
+- **Language rules** try unique catalog-backed English inflections and Persian suffix removal, promote matching creators and demote conflicting categories. They fix the Persian earbuds example but damage two bicycle commute searches. A word in a title can describe an incidental object.
+- **Cross-encoder** keeps the current IDs and sorts by raw pair logit. Each pair uses the resolved query and both item texts, truncated at 192 tokens. On the same Windows CPU, 136 batches took a median 188 ms and p95 226 ms for tokenization and inference with one ONNX thread. These timings exclude retrieval, model startup and HTTP. Alternate spellings lost .1833 recall.
+- **Cross-encoder gate** also scores the ungated shortlist when the API abstains. On the balanced 32 development probes, the best integer cutoff from −12 to 12 was zero, with 11 positive and one absent query accepted. On separate negatives it rejects the office-chair request but accepts dinner plates. All policies except the guarded alternative give one false answer in 12. None violates the four impossible filters.
+- **Guarded alternative** was designed after inspecting failures. Keep the current ranking and demote attribute matches without a title match when a different category is unambiguous. For returned lists with no lexical signal, abstain if every pair falls below the development cutoff. For an empty list, require the top dense item and the highest scoring pair on the ungated shortlist to agree on a nonnegative post with trusted eligible links. Return that post and its eligible products. This last rule accepts relative agreement even if absolute scores are low.
+
+The guarded alternative placed the earbud demo second on fa-A3, rejected the office-chair request and recovered the subway demo in English and Persian. The Finglish subway request still failed. X6 returned the desk setup, phone stand and ring light. The phone stand illustrates the cost of following every link. The models share a shortlist, so agreement alone is weak evidence. The alternative had zero false answers on this small sample. It remains experimental pending independent review.
+
+## Independent assessment
+
+Generate a shuffled catalog and a blank form outside the repository. Ask a separate Persian-speaking assessor to write new requests before inspecting the catalog and grade without seeing rankings. Keep returned files private. No human judgments are included in these scores.
+
+```sh
+uv run --locked python -m evaluation.blind --export ../review-packet.zip
+uv run --locked python -m evaluation.blind --score ../judgments.json
+uv run --locked python -m evaluation.blind --score ../judgments.json --challengers
+```
+
+The [scorer](blind.py) rejects reused normalized queries, duplicate IDs and ineligible grades. It measures false answers separately from retrieval quality. An empty grades object means an explicitly unsupported request. Collect another independent set before changing thresholds based on this one.
+
 ## Ranking results
 
 Each pair is Recall@5 / nDCG@10. The JSON files contain every ranked ID list.

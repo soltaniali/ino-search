@@ -84,6 +84,8 @@ The 43 [product rows](data/products.json) and 26 [posts](data/posts.json) are sy
 
 ## Verify
 
+The [optional cross-encoder comparison](evaluation/REPORT.md#multilingual-cross-encoder) and [blind review](evaluation/REPORT.md#independent-assessment) run separately from the service. They add no API dependencies or startup work.
+
 ```sh
 uv run --locked python -m pytest -q
 uv run --locked python -m evaluation.run --output local-results.json
